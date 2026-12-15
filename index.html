@@ -1,0 +1,1643 @@
+<!doctype html><html lang="ru"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Тихий кружок</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;600&family=Nunito:wght@400;600;700&display=swap">
+<style>
+  /* Layout: full-screen canvas world; world chips on top, a growing garden and a sky of day-stars, controls above the garden. SOS and stages panels float over the scene. Deliberately single dark theme. */
+  :root {
+    --bg: #0f1a2a;
+    --fg: #e6ecf2;
+    --fg-soft: rgba(230, 236, 242, 0.66);
+    --glass: rgba(255, 255, 255, 0.08);
+    --glass-strong: rgba(255, 255, 255, 0.18);
+    --glass-line: rgba(255, 255, 255, 0.16);
+    --panel: rgba(10, 16, 28, 0.7);
+    --gold: #f2d58a;
+    --calm: #9cc8ff;
+    --sos: rgba(156, 200, 255, 0.2);
+    --sos-line: rgba(156, 200, 255, 0.55);
+    --font-display: "Comfortaa", "Nunito", system-ui, sans-serif;
+    --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font-body); -webkit-tap-highlight-color: transparent; user-select: none; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+
+  .glass {
+    font: 600 14px var(--font-body); color: var(--fg);
+    background: var(--glass); border: 1px solid var(--glass-line); border-radius: 999px;
+    padding: 9px 15px; cursor: pointer; white-space: nowrap;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: background 0.4s ease, border-color 0.4s ease;
+  }
+  .glass:hover { background: var(--glass-strong); }
+  .glass.sos { background: var(--sos); border-color: var(--sos-line); }
+  .glass.primary { background: var(--glass-strong); border-color: rgba(255,255,255,0.4); }
+  .link { background: none; border: 0; padding: 4px 2px; font: 600 13px var(--font-body); color: var(--fg); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+
+  .worlds {
+    position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 0; right: 0;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+  }
+  .worlds .glass { pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; }
+  .worlds .glass[aria-pressed="true"] { background: var(--glass-strong); border-color: rgba(255,255,255,0.42); }
+  @media (max-width: 440px) {
+    .worlds { gap: 6px; }
+    .worlds .glass { font-size: 13px; padding: 7px 11px; gap: 5px; }
+  }
+  .tag { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-soft); }
+  .tag.premium { color: var(--gold); }
+
+  .bottom {
+    position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+  }
+  .bottom .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; pointer-events: auto; }
+  .stats { font-size: 13px; color: var(--fg-soft); text-align: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; align-items: center; pointer-events: auto;
+    background: rgba(10,16,28,0.45); border-radius: 16px; padding: 3px 12px; max-width: 520px; }
+
+  .overlay {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px;
+    text-align: center; background: rgba(10, 16, 28, 0.5);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    transition: opacity 1.2s ease; z-index: 8;
+  }
+  .overlay.fade { opacity: 0; pointer-events: none; }
+  .overlay h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(28px, 7vw, 44px); text-wrap: balance; }
+  .overlay p { margin: 0; max-width: 36ch; font-size: 17px; line-height: 1.55; color: var(--fg-soft); text-wrap: balance; }
+  .overlay .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .overlay .glass { font-size: 17px; padding: 14px 26px; }
+  .overlay small { color: var(--fg-soft); font-size: 13px; }
+  .ob { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+  .breath small { display: block; margin-top: 6px; font-family: var(--font-body); font-size: 13px; color: var(--fg-soft); }
+  .breath { position: fixed; left: 0; right: 0; top: 50%; text-align: center; font-family: var(--font-display); font-size: clamp(20px, 4.6vw, 26px); color: var(--fg); text-shadow: 0 1px 12px rgba(0,0,0,0.5); pointer-events: none; }
+  .toast {
+    position: fixed; left: 50%; top: 28%; transform: translateX(-50%);
+    width: min(340px, calc(100% - 32px));
+    text-align: center; font-size: 16px; line-height: 1.5;
+    padding: 16px 20px; border-radius: 18px;
+    background: var(--panel); border: 1px solid var(--glass-line);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    pointer-events: none; transition: opacity 1s ease; z-index: 5;
+  }
+  .toast b { color: var(--gold); font-weight: 700; }
+  .toast b.calm { color: var(--calm); }
+
+  .panel {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    width: min(460px, calc(100% - 32px));
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 16px 18px; border-radius: 20px;
+    background: var(--panel); border: 1px solid var(--glass-line);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    z-index: 6;
+  }
+  .sos-panel { top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .stages-panel { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--calm); }
+  .panel h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.35; text-wrap: balance; }
+  .panel p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--fg-soft); }
+  .meadow-info { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--fg-soft); font-variant-numeric: tabular-nums; }
+  .meadow-info .bar i { background: var(--calm); transition: width 1s linear; }
+  .tech { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--fg-soft); }
+  .tech .glass { font-size: 13px; padding: 6px 12px; }
+  .tech .glass[aria-pressed="true"] { background: var(--glass-strong); border-color: rgba(255,255,255,0.42); color: var(--fg); }
+  .dots { display: flex; gap: 8px; min-height: 12px; }
+  .dots span { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--sos-line); transition: background 0.4s ease; }
+  .dots span.on { background: var(--calm); border-color: var(--calm); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sos-note {
+    position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    text-align: center; font-size: 12px; line-height: 1.45; color: var(--fg-soft); pointer-events: none;
+  }
+  .sos-note span { display: inline-block; max-width: 52ch; background: rgba(10,16,28,0.5); border-radius: 10px; padding: 4px 10px; }
+
+  .whisper {
+    position: fixed; left: 0; top: 0; transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none;
+    font-family: var(--font-display); font-weight: 600; line-height: 1.35;
+    color: rgba(12, 18, 30, 0.88);
+    transition: opacity 1.2s ease; opacity: 0;
+  }
+  .whisper.show { opacity: 1; }
+  .whisper-actions {
+    position: fixed; left: 0; right: 0; top: 0;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    transition: opacity 1.2s ease; opacity: 0; pointer-events: none;
+  }
+  .whisper-actions.show { opacity: 1; pointer-events: auto; }
+  .whisper-hint { font-size: 13px; color: var(--fg-soft); }
+
+  .paywall { top: 50%; transform: translate(-50%, -50%); z-index: 7; }
+  .plans { display: flex; flex-direction: column; gap: 8px; }
+  .plan {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+    padding: 12px 14px; border-radius: 14px; text-align: left;
+    border: 1px solid var(--glass-line); background: var(--glass); color: var(--fg);
+    font: 600 15px var(--font-body); cursor: pointer;
+  }
+  .plan small { font-weight: 400; font-size: 13px; color: var(--fg-soft); }
+  .plan[aria-pressed="true"] { border-color: var(--gold); background: rgba(242, 213, 138, 0.12); }
+  .fine { font-size: 12px; line-height: 1.5; color: var(--fg-soft); }
+  .fine .link { font-size: 12px; font-weight: 400; color: var(--fg-soft); }
+  .bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--gold); border-radius: 999px; }
+  .stage-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .stage-list li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: baseline; padding: 8px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .stage-list li .mark { color: var(--gold); font-weight: 700; text-align: center; }
+  .stage-list li.locked { color: var(--fg-soft); }
+  .stage-list li.locked .mark { color: rgba(255,255,255,0.3); }
+  .stage-list li .name { font-weight: 700; font-size: 15px; }
+  .stage-list li .desc { display: block; font-weight: 400; font-size: 13px; color: var(--fg-soft); }
+  .stage-list li .need { font-size: 12px; color: var(--fg-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
+
+<canvas id="scene" aria-label="Игровое поле: нажимай на кружок"></canvas>
+
+<nav class="worlds" id="worlds" aria-label="Миры"></nav>
+
+<div class="bottom" id="bottom">
+  <div class="stats"><span id="stats"></span><button class="link" id="stagesBtn" type="button">Этапы</button><button class="link" id="howBtn" type="button">Как играть</button><button class="link" id="preview" type="button">Каким станет сад?</button></div>
+  <div class="row">
+    <button class="glass sos" id="sosBtn" type="button">Мне тревожно</button>
+    <button class="glass" id="ritual" type="button">Ритуал · 3 мин</button>
+    <button class="glass" id="sound" type="button">Звук: вкл</button>
+    <button class="glass" id="buzzBtn" type="button" hidden>Вибро: вкл</button>
+  </div>
+</div>
+
+<section class="panel sos-panel" id="sosPanel" hidden aria-live="polite">
+  <div class="panel-head">
+    <span class="eyebrow" id="sosStep">Шаг 1 из 3 · дыхание</span>
+    <button class="link" id="sosExit" type="button">Выйти</button>
+  </div>
+  <h2 id="sosTitle">Это приступ тревоги. Он неприятный, но проходит.</h2>
+  <p id="sosText">Дыши вместе с кружком.</p>
+  <div class="tech" id="sosTech" hidden></div>
+  <div class="dots" id="sosDots"></div>
+  <div class="actions" id="sosActions"></div>
+  <div class="meadow-info" id="meadowInfo" hidden><span id="meadowText"></span><span class="bar"><i id="meadowBar"></i></span></div>
+</section>
+<div class="sos-note" id="sosNote" hidden><span>Это не лечение и не замена врачу. Если такое с тобой впервые, болит в груди или долго не получается вдохнуть, звони в экстренную службу.</span></div>
+
+<section class="panel stages-panel" id="stagesPanel" hidden>
+  <div class="panel-head">
+    <span class="eyebrow">Твой сад</span>
+    <button class="link" id="stagesClose" type="button">Закрыть</button>
+  </div>
+  <h2 id="stagesTitle">Этапы сада</h2>
+  <p id="stagesSub"></p>
+  <div class="bar"><i id="stagesBar"></i></div>
+  <ul class="stage-list" id="stagesList"></ul>
+</section>
+
+<section class="panel paywall" id="paywall" hidden>
+  <div class="panel-head">
+    <span class="eyebrow">Все миры</span>
+    <button class="link" id="payClose" type="button">Закрыть</button>
+  </div>
+  <h2 id="payTitle">Все миры</h2>
+  <p>Дождь, Море, Космос и новые миры, которые будут появляться. Ночная вода и помощь при тревоге остаются бесплатными всегда.</p>
+  <div class="plans">
+    <button class="plan" id="planYear" type="button" aria-pressed="true"><span>19,99 $ в год</span><small>около 1,67 $ в месяц</small></button>
+    <button class="plan" id="planMonth" type="button" aria-pressed="false"><span>2,99 $ в месяц</span><small>можно отменить в любой момент</small></button>
+  </div>
+  <div class="actions">
+    <button class="glass primary" id="payBuy" type="button">Открыть все миры</button>
+    <button class="glass" id="payLater" type="button">Не сейчас</button>
+  </div>
+  <p class="fine">Это прототип, оплата не настоящая. Для проверки: <button class="link" id="payExpire" type="button">закончить пробный период</button> · <button class="link" id="payReset" type="button">начать всё заново</button></p>
+</section>
+
+<div class="breath" id="breath" hidden>Вдох</div>
+<div class="whisper" id="whisper" hidden aria-live="polite"></div>
+<div class="whisper-actions" id="whisperActions" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<div class="overlay" id="overlay">
+  <div class="ob" id="ob1">
+    <h1>Тихий кружок</h1>
+    <p>Место, где можно переждать тревогу и просто отдохнуть. Каждое касание растит твой сад, а каждый день зажигает звезду в небе.</p>
+    <div class="row">
+      <button class="glass" id="start" type="button">Начать</button>
+      <button class="glass sos" id="startSos" type="button">Мне тревожно сейчас</button>
+    </div>
+    <small>Лучше в наушниках</small>
+  </div>
+  <div class="ob" id="ob2" hidden>
+    <h1>Как это работает</h1>
+    <p>Всё внимание на кружок. Следи, как он плывёт, как меняются его цвет и размер. Слушай звуки вокруг.</p>
+    <p>Мысли будут уводить в сторону, и это нормально. Каждый раз мягко возвращай взгляд к кружку. Именно это возвращение и успокаивает.</p>
+    <p>Иногда кружок будет что-то говорить или предлагать упражнение на минуту. Можно согласиться, а можно просто продолжать.</p>
+    <div class="row">
+      <button class="glass primary" id="obGo" type="button">Понятно, начать</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const canvas = $('scene'), ctx = canvas.getContext('2d');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const TAU = Math.PI * 2;
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+  function seeded(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  // ---------- Миры ----------
+  const WORLDS = [
+    { id: 'night', name: 'Ночная вода', free: true, top: [20, 26, 46], bottom: [12, 42, 46],
+      colors: [[186,170,232],[150,204,180],[246,190,160],[140,190,236],[236,164,190],[130,214,214]],
+      notes: [196.0, 220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25] },
+    { id: 'rain', name: 'Дождь', top: [34, 42, 52], bottom: [22, 30, 38],
+      colors: [[160,190,210],[180,200,190],[200,190,220],[150,175,200],[190,210,215]],
+      notes: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99] },
+    { id: 'sea', name: 'Море', top: [26, 58, 82], bottom: [10, 34, 54],
+      colors: [[250,214,170],[140,210,220],[245,180,160],[170,225,210],[255,236,200]],
+      notes: [146.83, 164.81, 196.0, 220.0, 246.94, 293.66, 329.63, 392.0] },
+    { id: 'space', name: 'Космос', top: [12, 10, 30], bottom: [26, 14, 44],
+      colors: [[200,170,255],[255,180,220],[150,200,255],[255,220,170],[180,255,230]],
+      notes: [220.0, 246.94, 277.18, 329.63, 369.99, 440.0, 493.88, 554.37] }
+  ];
+  let world = WORLDS.find(w => w.id === store.get('tk-world', 'night')) || WORLDS[0];
+  const mix = {}; WORLDS.forEach(w => mix[w.id] = w === world ? 1 : 0);
+  const bgTop = world.top.slice(), bgBottom = world.bottom.slice();
+
+  let mode = 'play'; // play | ritual | sos | preview
+
+  // ---------- Прогресс ----------
+  const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  const today = () => dayKey(Date.now()), yesterday = () => dayKey(Date.now() - 864e5);
+  let garden = store.get('tk-garden', []);
+  let progress = store.get('tk-progress', null) || { taps: garden.length, days: garden.length ? [today()] : [] };
+  const MAX_PLANTS = 500;
+  const STAGES = [
+    { n: 10, name: 'Трава', desc: 'Поляна зеленеет' },
+    { n: 25, name: 'Кусты', desc: 'Пышные кусты вдоль сада' },
+    { n: 40, name: 'Дерево', desc: 'Растёт вместе с садом, пока ты играешь' },
+    { n: 70, name: 'Светлячки', desc: 'Мерцают над травой' },
+    { n: 100, name: 'Цветение', desc: 'Дерево покрывается розовыми цветами' },
+    { n: 150, name: 'Лепестки', desc: 'Сами падают с дерева' },
+    { n: 200, name: 'Пруд', desc: 'С кувшинками. Иногда по воде расходятся круги' },
+    { n: 280, name: 'Бабочки', desc: 'Порхают над садом' },
+    { n: 360, name: 'Второе дерево', desc: 'Вырастает с другой стороны сада' },
+    { n: 450, name: 'Каменный фонарь', desc: 'Тёплый свет у пруда' },
+    { n: 560, name: 'Луна', desc: 'Восходит над твоим садом' },
+    { n: 700, name: 'Северное сияние', desc: 'Медленно переливается в небе' },
+    { n: 850, name: 'Светящиеся грибы', desc: 'Тихо светятся в траве' },
+    { n: 1000, name: 'Древо света', desc: 'Главное дерево начинает светиться' }
+  ];
+  let previewGarden = null, previewProgress = null;
+  function makePreview() {
+    const r = seeded(42), arr = [];
+    for (let i = 0; i < 420; i++) {
+      const s = i % 37 === 0 ? 'gold' : i % 53 === 0 ? 'calm' : false;
+      arr.push({ x: 0.03 + r() * 0.94, h: s ? 0.9 + r() * 0.2 : 0.35 + r() * 0.6, c: WORLDS[i % 4].colors[Math.floor(r() * 5)], k: Math.floor(r() * 3), b: 0, s });
+    }
+    previewGarden = arr;
+    previewProgress = { taps: 1050, days: Array.from({ length: 45 }, (_, i) => 'p' + i) };
+  }
+  const G = () => mode === 'preview' ? previewGarden : garden;
+  const P = () => mode === 'preview' ? previewProgress : progress;
+  const taps = () => P().taps;
+  const has = n => taps() >= n;
+
+  // ---------- Размеры ----------
+  let W = window.innerWidth, H = window.innerHeight, dpr = 1;
+  const minSide = () => Math.min(W, H);
+  const gardenH = () => Math.min(H * 0.16, 120) * (1 + 0.5 * clamp(taps() / 450, 0, 1));
+  function playTop() {
+    if (mode === 'sos' || mode === 'guide') return $('sosPanel').getBoundingClientRect().bottom + 12;
+    return Math.max(76, $('worlds').getBoundingClientRect().bottom + 8);
+  }
+  function playBottom() {
+    const g = H - gardenH();
+    if (mode === 'sos' || mode === 'guide') return g - 40;
+    return Math.min(g, $('bottom').getBoundingClientRect().top) - 10;
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (mode === 'play' || mode === 'preview') {
+      const m = target.r + 20;
+      target.x = clamp(target.x, m, W - m);
+      target.y = clamp(target.y, playTop() + m, Math.max(playTop() + m + 1, playBottom() - m));
+    }
+  }
+
+  const target = { x: W / 2, y: H * 0.45, r: minSide() * 0.08, c: world.colors[0] };
+  const dot = { x: target.x, y: target.y, r: target.r, c: target.c.slice() };
+  let colorIndex = 0;
+  const ripples = [];
+  function newTarget(rMin, rMax) {
+    const r = rMin ? rand(minSide() * rMin, minSide() * rMax) : rand(minSide() * 0.05, minSide() * 0.12), m = r + 20;
+    const top = playTop() + m, bot = Math.max(top + 1, playBottom() - m);
+    let x, y, tries = 0;
+    do { x = rand(m, W - m); y = rand(top, bot); tries++; } while (Math.hypot(x - dot.x, y - dot.y) < minSide() * 0.22 && tries < 20);
+    let next;
+    do { next = Math.floor(Math.random() * world.colors.length); } while (next === colorIndex && world.colors.length > 1);
+    colorIndex = next;
+    Object.assign(target, { x, y, r, c: world.colors[next] });
+  }
+  const centerTarget = r => Object.assign(target, { x: W / 2, y: (playTop() + playBottom()) / 2, r });
+
+  // ---------- Частицы ----------
+  const motes = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), s: rand(0.6, 1.8), v: rand(0.002, 0.008), p: rand(0, TAU) }));
+  const drops = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), l: rand(10, 22), v: rand(0.005, 0.01) }));
+  const stars = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), s: rand(0.4, 1.6), p: rand(0, TAU), sp: rand(0.01, 0.04) }));
+  const gR = seeded(7);
+  const blades = Array.from({ length: 480 }, () => ({ x: gR(), h: 6 + gR() * 14, p: gR() * TAU, t: gR() }));
+  const bushes = [0.08, 0.3, 0.55, 0.72, 0.18, 0.42, 0.64, 0.95].map((x, i) => ({ x, s: 0.8 + (i % 3) * 0.2 }));
+  const flies = Array.from({ length: 30 }, () => ({ x: Math.random(), y: Math.random(), p: rand(0, TAU), sp: rand(0.6, 1.4) }));
+  const petals = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), p: rand(0, TAU), v: rand(0.3, 0.7) }));
+  const flutter = Array.from({ length: 7 }, (_, i) => ({ off: i / 7, y: Math.random(), sp: rand(0.7, 1.2), c: [[246,190,160],[186,170,232],[255,236,200],[156,200,255],[236,164,190],[180,230,200],[250,214,170]][i] }));
+  const mR = seeded(19);
+  const shrooms = Array.from({ length: 9 }, () => ({ x: 0.04 + mR() * 0.92, s: 0.7 + mR() * 0.6, p: mR() * TAU }));
+  const lightMotes = Array.from({ length: 30 }, () => ({ x: Math.random(), y: Math.random(), p: rand(0, TAU) }));
+
+  // Случайные события: падающие звёзды, порыв ветра, круги на пруду
+  const shooting = [], gust = [];
+  let nextEvent = performance.now() + rand(15000, 30000);
+  function spawnEvent() {
+    const options = ['star', 'star'];
+    if (has(100)) options.push('gust');
+    if (has(200)) options.push('pond', 'pond');
+    if (world.id === 'space') options.push('star', 'star');
+    const e = options[Math.floor(Math.random() * options.length)];
+    if (e === 'star') shooting.push({ x: rand(0.1, 0.9) * W, y: rand(0.08, 0.3) * H, vx: rand(5, 8) * (Math.random() < 0.5 ? -1 : 1), vy: rand(1.5, 3), life: 1 });
+    if (e === 'gust') for (let i = 0; i < 22; i++) gust.push({ x: -rand(0, W * 0.4), y: H - gardenH() * rand(0.8, 3), v: rand(2, 4), p: rand(0, TAU), life: 1 });
+    if (e === 'pond') { const pd = pondGeom(); for (let i = 0; i < 2; i++) ripples.push({ x: pd.x + rand(-pd.rx * 0.5, pd.rx * 0.5), y: pd.y + rand(-pd.ry * 0.3, pd.ry * 0.3), r: 2, max: 34, c: [200, 230, 255], a: 0.35, delay: i * 18, flat: true }); }
+  }
+
+  // ---------- Сад: отрисовка ----------
+  const pondGeom = () => { const rx = Math.min(W * 0.18, 140); return { x: W * 0.42, y: H - 4 - gardenH() * 0.18, rx, ry: rx * 0.2 }; };
+
+  function drawTree(baseX, seed, growth, opts, time) {
+    const rng = seeded(seed);
+    const maxDepth = 2 + Math.round(growth * 5);
+    const trunk = (gardenH() * 0.35 + Math.min(H * 0.2, 180) * growth) * (opts.scale || 1);
+    const tips = [];
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = opts.light ? 'rgba(170, 140, 110, 0.95)' : 'rgba(128, 102, 88, 0.95)';
+    (function br(x, y, len, ang, d) {
+      const a = ang + (reduceMotion ? 0 : Math.sin(time * 0.008 + d * 0.7 + seed) * 0.014 * d);
+      const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+      ctx.lineWidth = Math.max(1, (maxDepth - d + 1) * (1.3 + growth * 1.5) * (opts.scale || 1));
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+      if (d >= maxDepth) { tips.push([x2, y2]); return; }
+      const spread = 0.3 + rng() * 0.25;
+      br(x2, y2, len * (0.7 + rng() * 0.1), a - spread, d + 1);
+      br(x2, y2, len * (0.7 + rng() * 0.1), a + spread, d + 1);
+    })(baseX, H - 4, trunk * 0.5, -Math.PI / 2, 1);
+    const leafR = (3 + growth * 5) * (opts.scale || 1);
+    for (const [x, y] of tips) {
+      for (let k = 0; k < 3; k++) {
+        const ox = (rng() - 0.5) * leafR * 3, oy = (rng() - 0.5) * leafR * 3;
+        ctx.fillStyle = opts.bloom ? (k === 0 ? opts.bloom[0] : opts.bloom[1]) : 'rgba(140, 200, 150, 0.7)';
+        ctx.beginPath(); ctx.arc(x + ox, y + oy, leafR * (0.7 + rng() * 0.5), 0, TAU); ctx.fill();
+      }
+      if (opts.light) {
+        const a = 0.25 + 0.15 * Math.sin(time * 0.02 + x);
+        ctx.fillStyle = `rgba(255, 226, 150, ${a})`;
+        ctx.beginPath(); ctx.arc(x, y, leafR * 2.4, 0, TAU); ctx.fill();
+      }
+    }
+    return tips;
+  }
+
+  function drawFlower(p, time, base, gh, now) {
+    const grow = p.b ? clamp((now - p.b) / 4000, 0, 1) : 1;
+    const g = 1 - Math.pow(1 - grow, 3);
+    const x = p.x * W, h = gh * 0.72 * p.h * g;
+    const gustK = gust.length ? 3 : 1;
+    const sway = reduceMotion ? 0 : Math.sin(time * 0.012 + p.x * 12) * 4 * g * gustK;
+    const tx = x + sway, ty = base - h;
+    ctx.strokeStyle = 'rgba(150, 200, 160, 0.6)'; ctx.lineWidth = p.s ? 2.2 : 1.5;
+    ctx.beginPath(); ctx.moveTo(x, base); ctx.quadraticCurveTo(x, base - h * 0.5, tx, ty); ctx.stroke();
+    if (h > 14) { ctx.fillStyle = 'rgba(150, 200, 160, 0.5)'; ctx.beginPath(); ctx.ellipse(x + 4 + sway * 0.3, base - h * 0.35, 5 * g, 2.2 * g, -0.6, 0, TAU); ctx.fill(); }
+    const special = p.s === true || p.s === 'gold' ? [242, 213, 138] : p.s === 'calm' ? [156, 200, 255] : p.s === 'meadow' ? [150, 222, 200] : null;
+    const [r, gg, b] = special || p.c;
+    const br = (p.s === 'meadow' ? 9 : special ? 7 : 4.5) * g;
+    if (br < 0.5) return;
+    if (p.k === 0) {
+      for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + time * 0.002; ctx.fillStyle = `rgba(${r},${gg},${b},0.85)`; ctx.beginPath(); ctx.arc(tx + Math.cos(a) * br, ty + Math.sin(a) * br, br * 0.75, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = 'rgba(255,240,200,0.9)'; ctx.beginPath(); ctx.arc(tx, ty, br * 0.5, 0, TAU); ctx.fill();
+    } else if (p.k === 1) {
+      ctx.fillStyle = `rgba(${r},${gg},${b},0.9)`; ctx.beginPath(); ctx.ellipse(tx, ty, br * 0.9, br * 1.3, 0, 0, TAU); ctx.fill();
+    } else {
+      ctx.fillStyle = `rgba(${r},${gg},${b},0.25)`; ctx.beginPath(); ctx.arc(tx, ty, br * 2, 0, TAU); ctx.fill();
+      ctx.fillStyle = `rgba(${r},${gg},${b},0.95)`; ctx.beginPath(); ctx.arc(tx, ty, br, 0, TAU); ctx.fill();
+    }
+    if (special) { ctx.fillStyle = `rgba(${r},${gg},${b},0.18)`; ctx.beginPath(); ctx.arc(tx, ty, br * 3, 0, TAU); ctx.fill(); }
+  }
+
+  function drawSky(time) {
+    const t = taps();
+    // Луна
+    if (t >= 560) {
+      const x = W * 0.18, y = Math.max(120, H * 0.17), r = 18;
+      const g = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 5);
+      g.addColorStop(0, 'rgba(255, 246, 220, 0.18)'); g.addColorStop(1, 'rgba(255, 246, 220, 0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 5, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(250, 244, 226, 0.92)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(210, 200, 180, 0.35)';
+      [[-5, -4, 4], [6, 3, 3], [-2, 7, 2.5]].forEach(([dx, dy, rr]) => { ctx.beginPath(); ctx.arc(x + dx, y + dy, rr, 0, TAU); ctx.fill(); });
+    }
+    // Северное сияние
+    if (t >= 700) {
+      for (let i = 0; i < 3; i++) {
+        const yb = H * 0.14 + i * 22;
+        const grad = ctx.createLinearGradient(0, yb - 40, 0, yb + 40);
+        const col = i === 1 ? '170, 130, 255' : '120, 255, 200';
+        grad.addColorStop(0, `rgba(${col}, 0)`); grad.addColorStop(0.5, `rgba(${col}, 0.08)`); grad.addColorStop(1, `rgba(${col}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 16) { const y = yb + Math.sin(x * 0.005 + time * 0.003 * (i + 1) + i) * 22 - 30; x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+        for (let x = W; x >= 0; x -= 16) { const y = yb + Math.sin(x * 0.005 + time * 0.003 * (i + 1) + i) * 22 + 30 + Math.sin(x * 0.02 + time * 0.01) * 8; ctx.lineTo(x, y); }
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    // Звёзды за дни
+    const days = P().days.length;
+    if (days) {
+      const r = seeded(99), pts = [];
+      for (let i = 0; i < Math.min(days, 365); i++) pts.push([(0.06 + r() * 0.88) * W, Math.max(96, H * 0.12) + r() * H * 0.26]);
+      ctx.strokeStyle = 'rgba(230, 230, 255, 0.12)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 1; i < pts.length; i++) if (Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) < W * 0.28) { ctx.moveTo(...pts[i - 1]); ctx.lineTo(...pts[i]); }
+      ctx.stroke();
+      pts.forEach(([x, y], i) => {
+        const tw = 0.6 + 0.4 * Math.sin(time * 0.03 + i * 1.7);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
+        g.addColorStop(0, `rgba(255, 244, 210, ${0.5 * tw})`); g.addColorStop(1, 'rgba(255, 244, 210, 0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
+        ctx.fillStyle = `rgba(255, 250, 230, ${0.9 * tw})`; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, TAU); ctx.fill();
+      });
+    }
+  }
+
+  function drawGarden(time) {
+    const list = G(), t = taps();
+    const gh = gardenH(), base = H - 4, now = Date.now();
+    const soil = ctx.createLinearGradient(0, base - gh * 0.5, 0, H);
+    soil.addColorStop(0, 'rgba(0,0,0,0)'); soil.addColorStop(1, 'rgba(0,0,0,0.4)');
+    ctx.fillStyle = soil; ctx.fillRect(0, base - gh * 0.5, W, H);
+    // трава
+    const nb = t >= 10 ? Math.min(Math.round((t - 6) * 3), blades.length) : 0;
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < nb; i++) {
+      const bl = blades[i], x = bl.x * W, hh = bl.h * (0.7 + 0.5 * clamp(t / 300, 0, 1));
+      const sw = reduceMotion ? 0 : Math.sin(time * 0.01 + bl.p) * 2 * (gust.length ? 3 : 1);
+      ctx.strokeStyle = `rgba(${110 + bl.t * 40 | 0}, ${170 + bl.t * 30 | 0}, 140, 0.5)`;
+      ctx.beginPath(); ctx.moveTo(x, base); ctx.quadraticCurveTo(x + sw * 0.5, base - hh * 0.6, x + sw, base - hh); ctx.stroke();
+    }
+    // пруд
+    if (t >= 200) {
+      const pd = pondGeom();
+      const g = ctx.createRadialGradient(pd.x, pd.y, 2, pd.x, pd.y, pd.rx);
+      g.addColorStop(0, 'rgba(90, 140, 180, 0.55)'); g.addColorStop(1, 'rgba(30, 60, 90, 0.5)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(pd.x, pd.y, pd.rx, pd.ry, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(200, 230, 255, 0.12)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(pd.x, pd.y - pd.ry * 0.3, pd.rx * 0.6, pd.ry * 0.25, 0, 0, TAU); ctx.stroke();
+      [[-0.5, 0.1], [0.2, -0.2], [0.55, 0.25]].forEach(([dx, dy], i) => {
+        const x = pd.x + dx * pd.rx + Math.sin(time * 0.004 + i) * 2, y = pd.y + dy * pd.ry;
+        ctx.fillStyle = 'rgba(120, 180, 130, 0.75)'; ctx.beginPath(); ctx.ellipse(x, y, 9, 3.5, 0, 0.3, TAU - 0.3); ctx.fill();
+        if (i !== 1) { ctx.fillStyle = 'rgba(250, 200, 220, 0.9)'; ctx.beginPath(); ctx.arc(x + 2, y - 2, 2.6, 0, TAU); ctx.fill(); }
+      });
+    }
+    // кусты
+    const nbush = t >= 25 ? Math.min(1 + Math.floor((t - 25) / 12), bushes.length) : 0;
+    for (let i = 0; i < nbush; i++) {
+      const b = bushes[i], x = b.x * W, s = gh * 0.2 * b.s;
+      ctx.fillStyle = 'rgba(78, 138, 108, 0.6)';
+      [[-0.8, 0.2, 0.8], [0, 0, 1], [0.8, 0.25, 0.75]].forEach(([dx, dy, k]) => { ctx.beginPath(); ctx.arc(x + dx * s, base - s * 0.6 + dy * s, s * k, 0, TAU); ctx.fill(); });
+    }
+    // второе дерево
+    if (t >= 360) drawTree(W * 0.1, 23, clamp((t - 360) / 340, 0.05, 1), { scale: 0.75, bloom: t >= 700 ? ['rgba(255, 250, 240, 0.85)', 'rgba(230, 240, 255, 0.7)'] : null }, time);
+    // главное дерево
+    let tips = [];
+    if (t >= 40) tips = drawTree(W * (W > 560 ? 0.86 : 0.84), 11, clamp((t - 40) / 400, 0, 1), { bloom: t >= 100 ? ['rgba(250, 200, 220, 0.9)', 'rgba(244, 176, 204, 0.75)'] : null, light: t >= 1000 }, time);
+    // фонарь
+    if (t >= 450) {
+      const pd = pondGeom(), x = pd.x + pd.rx + 22, y = base;
+      ctx.fillStyle = 'rgba(150, 150, 160, 0.85)';
+      ctx.fillRect(x - 3, y - 26, 6, 26); ctx.fillRect(x - 9, y - 36, 18, 10);
+      ctx.beginPath(); ctx.moveTo(x - 12, y - 36); ctx.lineTo(x, y - 46); ctx.lineTo(x + 12, y - 36); ctx.closePath(); ctx.fill();
+      const a = 0.55 + 0.15 * Math.sin(time * 0.02);
+      const g = ctx.createRadialGradient(x, y - 31, 1, x, y - 31, 40);
+      g.addColorStop(0, `rgba(255, 210, 140, ${a})`); g.addColorStop(1, 'rgba(255, 210, 140, 0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 31, 40, 0, TAU); ctx.fill();
+    }
+    // грибы
+    if (t >= 850) for (const m of shrooms) {
+      const x = m.x * W, s = 5 * m.s, a = 0.5 + 0.3 * Math.sin(time * 0.015 + m.p);
+      const g = ctx.createRadialGradient(x, base - s * 2, 1, x, base - s * 2, s * 5);
+      g.addColorStop(0, `rgba(120, 240, 230, ${a * 0.35})`); g.addColorStop(1, 'rgba(120, 240, 230, 0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, base - s * 2, s * 5, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(220, 230, 225, 0.8)'; ctx.fillRect(x - 1, base - s * 2, 2, s * 2);
+      ctx.fillStyle = `rgba(140, 245, 235, ${0.6 + a * 0.4})`; ctx.beginPath(); ctx.ellipse(x, base - s * 2, s, s * 0.6, 0, Math.PI, TAU); ctx.fill();
+    }
+    // цветы
+    for (const p of list) drawFlower(p, time, base, gh, now);
+    // светлячки
+    const nf = t >= 70 ? Math.min(4 + Math.floor((t - 70) / 8), flies.length) : 0;
+    for (let i = 0; i < nf; i++) {
+      const f = flies[i];
+      const x = (f.x + Math.sin(time * 0.004 * f.sp + f.p) * 0.03) * W;
+      const y = H - gh * 1.1 - f.y * H * 0.28 + Math.sin(time * 0.006 * f.sp + f.p) * 12;
+      const a = 0.35 + 0.45 * Math.abs(Math.sin(time * 0.01 * f.sp + f.p));
+      ctx.fillStyle = `rgba(255, 228, 150, ${a * 0.25})`; ctx.beginPath(); ctx.arc(x, y, 8, 0, TAU); ctx.fill();
+      ctx.fillStyle = `rgba(255, 238, 180, ${a})`; ctx.beginPath(); ctx.arc(x, y, 2, 0, TAU); ctx.fill();
+    }
+    // бабочки
+    if (t >= 280 && !reduceMotion) {
+      const nbf = Math.min(2 + Math.floor((t - 280) / 80), flutter.length);
+      for (let i = 0; i < nbf; i++) {
+        const f = flutter[i];
+        const x = (((time * 0.0007 * f.sp + f.off) % 1.2) - 0.1) * W;
+        const y = H - gh * 1.5 - f.y * H * 0.18 + Math.sin(time * 0.02 * f.sp + i) * 26;
+        const flap = 0.3 + 0.7 * Math.abs(Math.sin(time * 0.35 * f.sp + i));
+        ctx.fillStyle = `rgba(${f.c.join(',')}, 0.85)`;
+        ctx.beginPath(); ctx.ellipse(x - 4 * flap, y, 5 * flap, 4, -0.4, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(x + 4 * flap, y, 5 * flap, 4, 0.4, 0, TAU); ctx.fill();
+      }
+    }
+    // лепестки
+    if (t >= 150 && tips.length && !reduceMotion) {
+      const tx = W * (W > 560 ? 0.86 : 0.84), top = Math.min(...tips.map(p => p[1]));
+      for (const pt of petals) {
+        pt.y += 0.0012 * pt.v; if (pt.y > 1) { pt.y = 0; pt.x = Math.random(); }
+        const x = tx - W * 0.25 + pt.x * W * 0.35 + Math.sin(time * 0.01 + pt.p) * 14;
+        const y = top + pt.y * (H - top);
+        ctx.fillStyle = 'rgba(250, 200, 220, 0.75)'; ctx.beginPath(); ctx.ellipse(x, y, 3, 1.8, time * 0.02 + pt.p, 0, TAU); ctx.fill();
+      }
+    }
+    // древо света: поднимающиеся искры
+    if (t >= 1000 && tips.length && !reduceMotion) {
+      const tx = W * (W > 560 ? 0.86 : 0.84), top = Math.min(...tips.map(p => p[1]));
+      for (const m of lightMotes) {
+        m.y -= 0.0015; if (m.y < 0) { m.y = 1; m.x = Math.random(); }
+        const x = tx + (m.x - 0.5) * W * 0.25 + Math.sin(time * 0.01 + m.p) * 8;
+        const y = top + (H - top) * 0.6 * m.y - 40;
+        ctx.fillStyle = `rgba(255, 230, 160, ${0.6 * m.y})`; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, TAU); ctx.fill();
+      }
+    }
+  }
+
+  function plant(color, special) {
+    const before = progress.taps;
+    progress.taps++;
+    let newDay = false;
+    if (!progress.days.includes(today())) { progress.days.push(today()); newDay = true; }
+    store.set('tk-progress', progress);
+    garden.push({ x: rand(0.03, 0.97), h: special ? rand(0.9, 1.1) : rand(0.35, 0.95), c: color.map(v => v | 0), k: Math.floor(Math.random() * 3), b: Date.now(), s: special || false });
+    if (garden.length > MAX_PLANTS) garden.splice(garden.findIndex(g => !g.s), 1);
+    store.set('tk-garden', garden);
+    const st = STAGES.find(s => before < s.n && progress.taps >= s.n);
+    if (mode === 'play') {
+      if (st) { toast(`Открыт новый этап: <b>${st.name}</b>. ${st.desc}.`); chime(); }
+      else if (newDay) toast(progress.days.length === 1
+        ? 'В небе зажглась <b>первая звезда</b>. Каждый день, когда ты заходишь, добавляет новую.'
+        : `В небе зажглась новая звезда. Это твой <b>${progress.days.length}-й день</b> в саду.`);
+    }
+    updateStats();
+  }
+
+  // ---------- Серия ритуалов ----------
+  let streak = store.get('tk-streak', { last: '', n: 0 });
+  function plural(n, one, few, many) { const a = n % 10, b = n % 100; if (a === 1 && b !== 11) return one; if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return few; return many; }
+  function updateStats() {
+    if (mode === 'preview') {
+      $('stats').textContent = 'Пример: сад после 1000 касаний и 45 дней';
+      $('preview').textContent = 'Вернуться к моему саду';
+      return;
+    }
+    const t = progress.taps, d = progress.days.length;
+    let s = `${t} ${plural(t, 'касание', 'касания', 'касаний')} · ${d} ${plural(d, 'звезда', 'звезды', 'звёзд')}`;
+    const next = STAGES.find(st => t < st.n);
+    s += next ? ` · до «${next.name.toLowerCase()}» ${next.n - t}` : ' · сад полностью раскрыт';
+    const alive = streak.last === today() || streak.last === yesterday();
+    if (alive && streak.n > 0) s += ` · ритуал ${streak.n} ${plural(streak.n, 'день', 'дня', 'дней')} подряд`;
+    $('stats').textContent = s;
+    $('preview').textContent = 'Каким станет сад?';
+  }
+
+  // ---------- Панель этапов ----------
+  function openStages() {
+    const t = progress.taps, opened = STAGES.filter(s => t >= s.n).length;
+    $('stagesSub').textContent = `Открыто ${opened} из ${STAGES.length}. Каждое касание кружка — один шаг. Каждый день, когда ты заходишь, зажигает звезду в небе: сейчас их ${progress.days.length}.`;
+    $('stagesBar').style.width = (opened / STAGES.length * 100) + '%';
+    $('stagesList').innerHTML = STAGES.map(s => {
+      const ok = t >= s.n;
+      return `<li class="${ok ? '' : 'locked'}"><span class="mark">${ok ? '✓' : '·'}</span><span><span class="name">${s.name}</span><span class="desc">${s.desc}</span></span><span class="need">${ok ? 'открыто' : 'ещё ' + (s.n - t)}</span></li>`;
+    }).join('');
+    $('stagesPanel').hidden = false;
+  }
+  $('stagesBtn').addEventListener('click', () => { start(); openStages(); });
+  $('stagesClose').addEventListener('click', () => { $('stagesPanel').hidden = true; });
+
+  // =====================================================
+  // ---------- Звук ----------
+  // Мягкие шумы (розовый и бурый вместо белого), реверберация, мягкий потолок частот и компрессор.
+  // =====================================================
+  let audio = null, master = null, bus = null, revIn = null, muted = false;
+  const VOL = 0.75;
+  const amb = {}, layer = {};
+  let pinkBuf, brownBuf;
+  function loopBuffer(gen, sec) {
+    const rate = audio.sampleRate, len = Math.floor(rate * sec), fade = Math.floor(rate * 0.6);
+    const buf = audio.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const raw = new Float32Array(len + fade), next = gen();
+      for (let i = 0; i < len + fade; i++) raw[i] = next();
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = raw[i];
+      for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = raw[i] * k + raw[len + i] * (1 - k); }
+    }
+    return buf;
+  }
+  const pinkGen = () => { let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0; return () => { const w = Math.random() * 2 - 1; b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; const o = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926; return o; }; };
+  const brownGen = () => { let l = 0; return () => { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; return l * 3.5; }; };
+  function makeIR(sec) {
+    const rate = audio.sampleRate, len = Math.floor(rate * sec), buf = audio.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch); let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / len, n = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.6);
+        lp += (n - lp) * (0.75 - 0.6 * t);
+        d[i] = lp;
+      }
+    }
+    return buf;
+  }
+  function route(node, dry, wet) {
+    if (dry) { const g = audio.createGain(); g.gain.value = dry; node.connect(g); g.connect(bus); }
+    if (wet) { const g = audio.createGain(); g.gain.value = wet; node.connect(g); g.connect(revIn); }
+  }
+  function panner(p) {
+    if (audio.createStereoPanner) { const n = audio.createStereoPanner(); n.pan.value = clamp(p, -1, 1); return n; }
+    return audio.createGain();
+  }
+  function filt(type, f, q) { const n = audio.createBiquadFilter(); n.type = type; n.frequency.value = f; if (q) n.Q.value = q; return n; }
+  function gain(v) { const g = audio.createGain(); g.gain.value = v; return g; }
+  function loop(buf) { const s = audio.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, Math.random() * buf.duration); return s; }
+  function lfo(freq, amount, param) { const o = audio.createOscillator(); o.frequency.value = freq; const g = gain(amount); o.connect(g); g.connect(param); o.start(); }
+  function padVoice(f, type, vol, dest) {
+    [-1, 1].forEach(s => {
+      const o = audio.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = s * rand(3, 6);
+      const g = gain(vol * 0.5); const p = panner(s * 0.35);
+      o.connect(g); g.connect(p); p.connect(dest); o.start();
+      lfo(rand(0.02, 0.06), vol * 0.25, g.gain);
+    });
+  }
+
+  function initAudio() {
+    if (audio) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audio = new AC();
+    master = gain(0);
+    const comp = audio.createDynamicsCompressor();
+    // Компрессор почти не работает: он только страхует от редких пиков и не «пережимает» шум
+    comp.threshold.value = -10; comp.knee.value = 12; comp.ratio.value = 2; comp.attack.value = 0.05; comp.release.value = 0.6;
+    const shelf = filt('highshelf', 3000); shelf.gain.value = -9;
+    const ceil = filt('lowpass', 8500, 0.5);
+    bus = gain(1);
+    bus.connect(shelf); shelf.connect(ceil); ceil.connect(comp); comp.connect(master); master.connect(audio.destination);
+    master.gain.setValueAtTime(0, audio.currentTime);
+    master.gain.linearRampToValueAtTime(VOL, audio.currentTime + 4);
+    // Реверберация
+    revIn = gain(1);
+    const pre = audio.createDelay(0.2); pre.delayTime.value = 0.03;
+    const conv = audio.createConvolver(); conv.buffer = makeIR(4.5);
+    const revOut = gain(0.55);
+    revIn.connect(pre); pre.connect(conv); conv.connect(revOut); revOut.connect(bus);
+    pinkBuf = loopBuffer(pinkGen, 13);
+    brownBuf = loopBuffer(brownGen, 11);
+    WORLDS.forEach(w => { amb[w.id] = gain(0); });
+
+    // Ночная вода: тёплый аккорд, тихая глубина воды, редкие капли
+    { const lp = filt('lowpass', 900, 0.4); const g = gain(0.03); lp.connect(g); g.connect(amb.night);
+      [130.81, 196.0, 246.94, 329.63].forEach((f, i) => padVoice(f, i < 2 ? 'sine' : 'triangle', [1, 0.8, 0.45, 0.3][i], lp));
+      lfo(0.04, 250, lp.frequency);
+      const water = loop(brownBuf), wl = filt('lowpass', 380), wg = gain(0.035); water.connect(wl); wl.connect(wg); wg.connect(amb.night);
+      route(amb.night, 0.8, 0.6); }
+
+    // Дождь: тёплый шелест за окном. Верха срезаны, фактуру дают тихие капли, а не шипение.
+    { const n1 = loop(pinkBuf), hp = filt('highpass', 140), lp = filt('lowpass', 1100, 0.5), g1 = gain(0.05);
+      n1.connect(hp); hp.connect(lp); lp.connect(g1); g1.connect(amb.rain);
+      lfo(0.04, 180, lp.frequency); lfo(0.06, 0.01, g1.gain);
+      const n2 = loop(brownBuf), lp2 = filt('lowpass', 420), g2 = gain(0.055); n2.connect(lp2); lp2.connect(g2); g2.connect(amb.rain);
+      const n3 = loop(pinkBuf), bp3 = filt('bandpass', 1900, 0.6), g3 = gain(0.004); n3.connect(bp3); bp3.connect(g3); g3.connect(amb.rain);
+      route(amb.rain, 1.15, 0.5); }
+
+    // Море: далёкий берег. Волна медленно накатывает и отходит, пена едва слышна.
+    { const n1 = loop(brownBuf), lp = filt('lowpass', 260, 0.4), g1 = gain(0.025);
+      n1.connect(lp); lp.connect(g1); g1.connect(amb.sea);
+      const n2 = loop(pinkBuf), hp2 = filt('highpass', 700), lp2 = filt('lowpass', 1900, 0.4), g2 = gain(0.001);
+      n2.connect(hp2); hp2.connect(lp2); lp2.connect(g2); g2.connect(amb.sea);
+      const deep = loop(brownBuf), dl = filt('lowpass', 140), dg = gain(0.035); deep.connect(dl); dl.connect(dg); dg.connect(amb.sea);
+      layer.sea = { body: g1, bodyF: lp.frequency, foam: g2, next: 0 };
+      route(amb.sea, 1.3, 0.5); }
+
+    // Космос: мягкий пад и далёкие колокольчики
+    { const lp = filt('lowpass', 1100, 0.4), g = gain(0.026); lp.connect(g); g.connect(amb.space);
+      [110, 164.81, 246.94, 277.18, 329.63].forEach((f, i) => padVoice(f, i < 2 ? 'sine' : 'triangle', [1, 0.8, 0.45, 0.35, 0.3][i], lp));
+      lfo(0.025, 400, lp.frequency);
+      route(amb.space, 0.6, 0.9); }
+
+    amb[world.id].gain.value = 1;
+    sched.t = audio.currentTime;
+    setInterval(tick, 100);
+  }
+
+  // Планировщик живых звуков: капли, волны, колокольчики, тихая мелодия
+  const sched = { drip: 0, rain: 0, bell: 0, melody: 0 };
+  function tick() {
+    if (!audio || muted) return;
+    const t = audio.currentTime;
+    // волны идут всегда, слышны только в «Море»
+    const s = layer.sea;
+    if (t >= s.next) {
+      const dur = rand(8, 13), peak = rand(0.05, 0.068);
+      s.body.gain.cancelScheduledValues(t); s.body.gain.setValueAtTime(s.body.gain.value, t);
+      s.body.gain.setTargetAtTime(peak, t, dur * 0.16); s.body.gain.setTargetAtTime(0.02, t + dur * 0.45, dur * 0.18);
+      s.bodyF.cancelScheduledValues(t); s.bodyF.setValueAtTime(s.bodyF.value, t);
+      s.bodyF.setTargetAtTime(rand(700, 900), t, dur * 0.16); s.bodyF.setTargetAtTime(260, t + dur * 0.45, dur * 0.2);
+      s.foam.gain.cancelScheduledValues(t); s.foam.gain.setValueAtTime(s.foam.gain.value, t);
+      s.foam.gain.setTargetAtTime(rand(0.004, 0.006), t + dur * 0.38, dur * 0.08); s.foam.gain.setTargetAtTime(0.0008, t + dur * 0.55, dur * 0.15);
+      s.next = t + dur * rand(0.85, 1);
+    }
+    if (world.id === 'night' && t >= sched.drip) { plip(); sched.drip = t + rand(1.8, 5.5); }
+    if (world.id === 'rain' && t >= sched.rain) { droplet(Math.random() < 0.12); sched.rain = t + rand(0.04, 0.16); }
+    if (world.id === 'space' && t >= sched.bell) { voice(world.notes[Math.floor(rand(4, 8))] * 2, 0.012, 7, null, rand(-0.8, 0.8), 1.2); sched.bell = t + rand(6, 13); }
+    if ((mode === 'play' || mode === 'preview') && t >= sched.melody) {
+      if (sched.melody) voice(world.notes[Math.floor(rand(0, 6))], 0.03, 5, null, rand(-0.6, 0.6), 1);
+      sched.melody = t + rand(9, 18);
+    }
+  }
+  function plip() {
+    const t = audio.currentTime, f = rand(520, 1000);
+    const o = audio.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.7, t + 0.06);
+    const g = gain(0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.014, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    const p = panner(rand(-0.7, 0.7));
+    o.connect(g); g.connect(p); route(p, 0.4, 1); o.start(t); o.stop(t + 0.2);
+  }
+  // Капля: короткий мягкий «тук» по листьям. Частые тихие капли создают фактуру дождя, редкие близкие — живость.
+  function droplet(near) {
+    const t = audio.currentTime;
+    const s = audio.createBufferSource(); s.buffer = pinkBuf;
+    const bp = filt('bandpass', near ? rand(900, 1600) : rand(600, 1400), near ? 2.5 : 1.6);
+    const lp = filt('lowpass', 2200);
+    const vol = near ? rand(0.012, 0.02) : rand(0.003, 0.008);
+    const g = gain(0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + (near ? 0.09 : 0.05));
+    const p = panner(rand(-0.85, 0.85));
+    s.connect(bp); bp.connect(lp); lp.connect(g); g.connect(p); route(p, 0.6, near ? 0.5 : 0.3);
+    s.start(t, rand(0, 12), 0.12);
+  }
+  function switchAmbience() {
+    if (!audio) return;
+    const t = audio.currentTime;
+    WORLDS.forEach(w => { const p = amb[w.id].gain; p.cancelScheduledValues(t); p.setTargetAtTime(w === world ? 1 : 0, t, 1.5); });
+  }
+  // Ноты: мягкая атака, колокольный тембр, панорама по месту касания, эхо
+  function voice(f, vol, len, at, pan, wet) {
+    if (!audio || muted) return;
+    const now = at || audio.currentTime;
+    const g = gain(0);
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(vol, now + (world.id === 'sea' ? 0.06 : 0.012));
+    g.gain.exponentialRampToValueAtTime(0.0001, now + len);
+    const p = panner(pan || 0); g.connect(p); route(p, 0.7, wet === undefined ? 0.7 : wet);
+    const partials = {
+      night: [[1, 'sine', 1, 1], [2, 'sine', 0.14, 0.35], [3.01, 'sine', 0.05, 0.2]],
+      rain: [[1, 'sine', 1, 1], [3, 'sine', 0.12, 0.12], [5.04, 'sine', 0.04, 0.06]],
+      sea: [[1, 'sine', 1, 1], [0.5, 'sine', 0.35, 1], [2, 'sine', 0.08, 0.4]],
+      space: [[1, 'sine', 1, 1], [2.76, 'sine', 0.18, 0.5], [5.4, 'sine', 0.06, 0.3]]
+    }[world.id];
+    partials.forEach(([m, type, a, decay]) => {
+      const o = audio.createOscillator(); o.type = type; o.frequency.value = f * m;
+      const og = gain(a);
+      if (decay < 1) { og.gain.setValueAtTime(a, now); og.gain.exponentialRampToValueAtTime(a * 0.001 + 1e-5, now + len * decay); }
+      o.connect(og); og.connect(g); o.start(now); o.stop(now + len + 0.1);
+    });
+  }
+  function playNote(radius, x) {
+    const k = clamp((radius - minSide() * 0.05) / (minSide() * 0.07), 0, 1);
+    const f = world.notes[Math.round((1 - k) * (world.notes.length - 1))];
+    voice(f, 0.07, { night: 4, rain: 2.4, sea: 5, space: 6.5 }[world.id], null, (x / W - 0.5) * 1.2);
+  }
+  const softTick = x => voice(world.notes[0] / 2, 0.018, 1.2, null, (x / W - 0.5));
+  function chime() { if (audio) [0, 2, 4, 7].forEach((n, i) => voice(world.notes[n % 8] * (n >= 7 ? 2 : 1), 0.05, 4, audio.currentTime + i * 0.22, (i - 1.5) * 0.3)); }
+
+  // ---------- Дыхание ----------
+  // Все ритмы медленные: 4–6 вдохов в минуту, выдох не короче вдоха. Цифра рядом с подсказкой — секунды до смены фазы.
+  const PATTERNS = {
+    ritual: [{ t: 'Вдох', d: 4500, to: 1, note: 2 }, { t: 'Выдох', d: 6500, to: 0, note: 0 }],
+    // Двойной вдох (циклический вздох): вдох носом, короткий добор, долгий выдох ртом. ~12,5 с на цикл.
+    sigh: [{ t: 'Вдох носом', d: 3000, to: 0.72, note: 2 }, { t: 'Ещё немного воздуха', d: 1500, to: 1, note: 4 }, { t: 'Медленный выдох ртом', d: 8000, to: 0, note: 0 }],
+    // Квадрат: 4 – 4 – 4 – 4
+    box: [{ t: 'Вдох', d: 4000, to: 1, note: 2 }, { t: 'Пауза', d: 4000, to: 1, note: null }, { t: 'Выдох', d: 4000, to: 0, note: 0 }, { t: 'Пауза', d: 4000, to: 0, note: null }],
+    // Ровное (резонансное): 5,5 с вдох и 5,5 с выдох, около 5,5 вдохов в минуту
+    even: [{ t: 'Вдох', d: 5500, to: 1, note: 2 }, { t: 'Выдох', d: 5500, to: 0, note: 0 }],
+    squeeze: [{ t: 'Сожми кулаки и плечи', d: 5000, to: 0, note: 0 }, { t: 'Отпусти и выдохни', d: 7000, to: 1, note: 4 }],
+    // Глубокое (интенсивнее): мягкая адаптация дыхательных «волн».
+    // 20 глубоких, но неторопливых вдохов по 2,5 с, короткая пауза без вдоха (до 15 с, можно прервать касанием),
+    // вдох с задержкой 7 с и три спокойных дыхания, чтобы тело улеглось. Круг ~2,5 мин.
+    deep: [].concat(
+      ...Array.from({ length: 20 }, (_, k) => [
+        { t: 'Глубокий вдох', lbl: `Глубокий вдох · ${k + 1} из 20`, d: 2500, to: 1, note: k % 4 === 0 ? 2 : null },
+        { t: 'Отпусти воздух', lbl: `Отпусти воздух · ${k + 1} из 20`, d: 2500, to: 0.15, note: null }
+      ]),
+      [{ t: 'Выдохни и не вдыхай', d: 15000, to: 0, note: 0, skip: true },
+       { t: 'Глубокий вдох', d: 3000, to: 1, note: 4 },
+       { t: 'Задержи', d: 7000, to: 1, note: null },
+       { t: 'Медленный выдох', d: 6000, to: 0, note: 0 },
+       { t: 'Спокойный вдох', d: 5000, to: 0.8, note: 2 }, { t: 'Выдох', d: 6000, to: 0, note: 0 },
+       { t: 'Спокойный вдох', d: 5000, to: 0.8, note: 2 }, { t: 'Выдох', d: 6000, to: 0, note: 0 },
+       { t: 'Спокойный вдох', d: 5000, to: 0.8, note: 2 }, { t: 'Выдох', d: 6000, to: 0, note: 0 }])
+  };
+  const breathing = { on: false, pattern: null, t0: 0, idx: -1, cycles: 0, label: '' };
+  const breathEl = $('breath');
+  function startBreathing(name) { Object.assign(breathing, { on: true, pattern: PATTERNS[name], t0: performance.now(), idx: -1, cycles: 0, label: '' }); breathEl.hidden = false; breathEl.style.fontSize = ''; breathEl.style.opacity = ''; }
+  function stopBreathing() { breathing.on = false; breathEl.hidden = true; }
+  function breathFrame(now) {
+    const pat = breathing.pattern, total = pat.reduce((s, p) => s + p.d, 0), el = now - breathing.t0;
+    breathing.cycles = Math.floor(el / total);
+    let c = el % total, i = 0;
+    while (c >= pat[i].d) { c -= pat[i].d; i++; }
+    if (i !== breathing.idx) {
+      breathing.idx = i;
+      if (pat[i].note !== null) voice(world.notes[pat[i].note], 0.035, pat[i].d / 1000 + 1, null, 0, 1);
+      // Вибрация: вдох — один мягкий толчок, выдох — два коротких, пауза — едва заметный
+      const prev = pat[(i + pat.length - 1) % pat.length].to;
+      buzz(pat[i].to > prev ? 35 : pat[i].to < prev ? [18, 90, 18] : 8);
+    }
+    breathing.rem = pat[i].d - c; breathing.skip = !!pat[i].skip;
+    const label = pat[i].lbl || `${pat[i].t} · ${Math.ceil((pat[i].d - c) / 1000)}`;
+    if (label !== breathing.label) {
+      breathing.label = label; breathEl.textContent = label;
+      if (pat[i].skip) { const s = document.createElement('small'); s.textContent = 'Захочется вдохнуть раньше — нажми на кружок'; breathEl.appendChild(s); }
+    }
+    const from = pat[(i + pat.length - 1) % pat.length].to;
+    return lerp(from, pat[i].to, 0.5 - 0.5 * Math.cos(c / pat[i].d * Math.PI));
+  }
+
+  // ---------- Ритуал ----------
+  const RITUAL_MS = 180000;
+  let ritualT0 = 0;
+  const ritualBtn = $('ritual');
+  // ---------- Вибрация и экран ----------
+  // Вибрация работает на Android. На iPhone браузер её не поддерживает: там она появится в настоящем приложении.
+  const canBuzz = 'vibrate' in navigator;
+  let buzzOn = store.get('tk-buzz', true);
+  function buzz(p) { if (!canBuzz || !buzzOn) return; try { navigator.vibrate(p); } catch (e) {} }
+  if (canBuzz) {
+    const bb = $('buzzBtn'); bb.hidden = false; bb.textContent = buzzOn ? 'Вибро: вкл' : 'Вибро: выкл';
+    bb.addEventListener('click', () => { buzzOn = !buzzOn; store.set('tk-buzz', buzzOn); bb.textContent = buzzOn ? 'Вибро: вкл' : 'Вибро: выкл'; buzz(30); });
+  }
+  // Экран не гаснет во время приступа, ритуала и упражнений
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+      else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch (e) { wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mode !== 'play' && mode !== 'preview') keepAwake(true); });
+
+  function startRitual() {
+    start(); if (mode === 'preview') togglePreview(); keepAwake(true);
+    mode = 'ritual'; ritualT0 = performance.now();
+    ritualBtn.textContent = 'Завершить'; startBreathing('ritual');
+  }
+  function stopRitual(done) {
+    mode = 'play'; stopBreathing(); ritualBtn.textContent = 'Ритуал · 3 мин'; keepAwake(false);
+    if (done) {
+      if (streak.last !== today()) { streak = { last: today(), n: streak.last === yesterday() ? streak.n + 1 : 1 }; store.set('tk-streak', streak); }
+      plant([242, 213, 138], 'gold');
+      toast('Три минуты тишины. В саду вырос <b>золотой цветок</b>.'); chime();
+    }
+    newTarget();
+  }
+  ritualBtn.addEventListener('click', () => mode === 'ritual' ? stopRitual(false) : startRitual());
+
+  // ---------- SOS ----------
+  const GROUND = [
+    { n: 5, t: 'Найди глазами 5 предметов вокруг', s: 'Назови каждый про себя и нажми на кружок. Так внимание возвращается из тревожных мыслей сюда, в комнату.' },
+    { n: 4, t: 'Найди 4 вещи, которых можно коснуться', s: 'Одежда, стол, телефон в руке. Потрогай и нажми на кружок.' },
+    { n: 3, t: 'Прислушайся к 3 звукам', s: 'Близким или далёким. Каждый раз нажимай на кружок.' },
+    { n: 2, t: 'Найди 2 запаха', s: 'Если не чувствуешь ничего, вспомни два любимых.' },
+    { n: 1, t: 'Заметь 1 вкус', s: 'Что чувствуешь во рту? Можно сделать глоток воды.' }
+  ];
+  const sos = { step: 'breathe', g: 0, got: 0, shown: false };
+  const sosUI = { step: $('sosStep'), title: $('sosTitle'), text: $('sosText'), dots: $('sosDots'), actions: $('sosActions') };
+  function actions(list) {
+    sosUI.actions.innerHTML = '';
+    list.forEach(([label, fn, primary]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'glass' + (primary ? ' primary' : ''); b.textContent = label; b.addEventListener('click', fn); sosUI.actions.appendChild(b); });
+  }
+  function setDots(n, on) { sosUI.dots.innerHTML = Array.from({ length: n }, (_, i) => `<span class="${i < on ? 'on' : ''}"></span>`).join(''); }
+  function setVolume(v) { if (audio && master) { master.gain.cancelScheduledValues(audio.currentTime); master.gain.setTargetAtTime(muted ? 0 : v, audio.currentTime, 0.6); } }
+  // ---------- Полянка тревоги ----------
+  // Каждый раз «Мне тревожно» начинает новую полянку. Она растёт сама за 25 минут
+  // (большинство приступов длится 5–20 минут), касания и упражнения её ускоряют.
+  // Туман над ней рассеивается по мере роста. После выхода полянка переносится в большой сад.
+  const MEADOW_MS = 25 * 60 * 1000;
+  let meadow = null;
+  const MEADOW_COLORS = [[156, 200, 255], [186, 170, 232], [230, 236, 242], [170, 225, 210], [200, 215, 255]];
+  function newMeadow() {
+    const r = seeded(Math.floor(Math.random() * 1e6));
+    meadow = { t0: performance.now(), bonus: 0, done: false, info: '',
+      plants: Array.from({ length: 70 }, (_, i) => ({ x: 0.04 + r() * 0.72, h: 0.35 + r() * 0.6, c: MEADOW_COLORS[Math.floor(r() * MEADOW_COLORS.length)], k: Math.floor(r() * 3), at: 0.02 + (i / 70) * 0.9 + r() * 0.04, b: 0, s: false })) };
+  }
+  const meadowP = () => meadow ? clamp((performance.now() - meadow.t0 + meadow.bonus) / MEADOW_MS, 0, 1) : 0;
+  function meadowBoost(ms) { if (meadow) meadow.bonus += ms; }
+  function drawMeadow(time) {
+    const p = meadowP(), gh = gardenH(), base = H - 4, now = Date.now();
+    const soil = ctx.createLinearGradient(0, base - gh * 0.5, 0, H);
+    soil.addColorStop(0, 'rgba(0,0,0,0)'); soil.addColorStop(1, 'rgba(0,0,0,0.4)');
+    ctx.fillStyle = soil; ctx.fillRect(0, base - gh * 0.5, W, H);
+    // трава
+    const nb = p > 0.12 ? Math.round(clamp((p - 0.12) / 0.5, 0, 1) * 320) : 0;
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < nb; i++) {
+      const bl = blades[i], x = bl.x * W, hh = bl.h * (0.6 + 0.5 * p);
+      const sw = reduceMotion ? 0 : Math.sin(time * 0.01 + bl.p) * 2;
+      ctx.strokeStyle = `rgba(${110 + bl.t * 40 | 0}, ${170 + bl.t * 30 | 0}, 150, 0.5)`;
+      ctx.beginPath(); ctx.moveTo(x, base); ctx.quadraticCurveTo(x + sw * 0.5, base - hh * 0.6, x + sw, base - hh); ctx.stroke();
+    }
+    // деревце
+    if (p > 0.35) drawTree(W * 0.9, 31, clamp((p - 0.35) / 0.5, 0.05, 0.75), { scale: 0.55, bloom: p > 0.6 ? ['rgba(220, 235, 255, 0.9)', 'rgba(186, 170, 232, 0.75)'] : null }, time);
+    // цветы
+    for (const pl of meadow.plants) { if (p < pl.at) continue; if (!pl.b) pl.b = now; drawFlower(pl, time, base, gh, now); }
+    // светлячки
+    const nf = p > 0.72 ? Math.round(2 + (p - 0.72) / 0.28 * 14) : 0;
+    for (let i = 0; i < nf; i++) {
+      const f = flies[i];
+      const x = (f.x + Math.sin(time * 0.004 * f.sp + f.p) * 0.03) * W;
+      const y = H - gh * 1.1 - f.y * H * 0.25 + Math.sin(time * 0.006 * f.sp + f.p) * 12;
+      const a = 0.35 + 0.45 * Math.abs(Math.sin(time * 0.01 * f.sp + f.p));
+      ctx.fillStyle = `rgba(255, 228, 150, ${a * 0.25})`; ctx.beginPath(); ctx.arc(x, y, 8, 0, TAU); ctx.fill();
+      ctx.fillStyle = `rgba(255, 238, 180, ${a})`; ctx.beginPath(); ctx.arc(x, y, 2, 0, TAU); ctx.fill();
+    }
+    // туман, который рассеивается
+    const fogA = 0.5 * (1 - p);
+    if (fogA > 0.01) {
+      const fog = ctx.createLinearGradient(0, H * 0.3, 0, H);
+      fog.addColorStop(0, 'rgba(190, 200, 220, 0)');
+      fog.addColorStop(0.55, `rgba(190, 200, 220, ${fogA * 0.6})`);
+      fog.addColorStop(1, `rgba(200, 210, 228, ${fogA})`);
+      ctx.fillStyle = fog; ctx.fillRect(0, H * 0.3, W, H * 0.7);
+      for (let i = 0; i < 3; i++) {
+        const x = ((time * 0.0004 * (i + 1) + i * 0.37) % 1.4 - 0.2) * W, y = H * (0.72 + i * 0.08);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, W * 0.4);
+        g.addColorStop(0, `rgba(210, 218, 235, ${fogA * 0.35})`); g.addColorStop(1, 'rgba(210, 218, 235, 0)');
+        ctx.fillStyle = g; ctx.fillRect(x - W * 0.4, y - W * 0.4, W * 0.8, W * 0.8);
+      }
+    }
+    // подпись в панели раз в секунду; предупреждение внизу уходит через 3 минуты, чтобы не закрывать полянку
+    const mins = Math.floor((performance.now() - meadow.t0) / 60000);
+    $('sosNote').hidden = mins >= 3;
+    const info = `Полянка растёт: ${Math.round(p * 100)}% · ты здесь ${mins} ${plural(mins, 'минуту', 'минуты', 'минут')}`;
+    if (info !== meadow.info) { meadow.info = info; $('meadowText').textContent = info; $('meadowBar').style.width = (p * 100) + '%'; }
+    if (p >= 1 && !meadow.done) {
+      meadow.done = true;
+      toast('25 минут позади. Обычно за это время приступ проходит. <b class="calm">Полянка расцвела</b>.'); chime(); buzz([30, 120, 30, 120, 30]);
+    }
+  }
+  function transplantMeadow() {
+    if (!meadow) return false;
+    const long = performance.now() - meadow.t0 > 60000;
+    meadow = null; $('meadowInfo').hidden = true;
+    if (!long) return false;
+    progress.meadows = (progress.meadows || 0) + 1; store.set('tk-progress', progress);
+    plant([150, 222, 200], 'meadow');
+    return true;
+  }
+
+  function enterSos() {
+    start(); keepAwake(true);
+    if (!meadow) newMeadow();
+    $('meadowInfo').hidden = false; meadow.info = '';
+    if (mode === 'ritual') stopRitual(false);
+    if (mode === 'preview') togglePreview();
+    $('stagesPanel').hidden = true; $('paywall').hidden = true;
+    if (worldState(world) === 'locked') { clearTimeout(sampleTimer); applyWorld(WORLDS[0], true); }
+    mode = 'sos';
+    $('worlds').hidden = true; $('bottom').hidden = true; $('sosPanel').hidden = false; $('sosNote').hidden = false;
+    setVolume(VOL * 0.7);
+    sosBreathe(true);
+  }
+  // Три спокойные техники на выбор. Выбор запоминается.
+  const TECH = {
+    sigh: { name: 'Двойной вдох', text: 'Вдох носом, ещё немного воздуха, потом долгий выдох ртом. Длинный выдох помогает сердцу замедлиться.' },
+    box: { name: 'Квадрат', text: 'Вдох, пауза, выдох, пауза — по 4 секунды. Ровный счёт даёт уму, за что держаться.' },
+    even: { name: 'Ровное', text: 'Вдох и выдох по 5–6 секунд, без пауз. Около пяти вдохов в минуту: на таком ритме тело успокаивается само.' },
+    deep: { name: 'Глубокое · интенсивнее', text: '20 глубоких вдохов без спешки, короткая пауза без вдоха, потом спокойное дыхание. Только сидя или лёжа, не в воде и не за рулём. Лёгкое покалывание бывает, но если закружится голова или станет неприятно, сразу выбери «Ровное».' }
+  };
+  let tech = TECH[store.get('tk-tech', 'sigh')] ? store.get('tk-tech', 'sigh') : 'sigh';
+  const techEl = $('sosTech');
+  function renderTech(first) {
+    techEl.innerHTML = '<span>Ритм:</span>' + Object.keys(TECH).map(k => `<button class="glass" type="button" data-t="${k}" aria-pressed="${k === tech}">${TECH[k].name}</button>`).join('');
+    techEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      tech = b.dataset.t; store.set('tk-tech', tech);
+      renderTech(false); sosUI.text.textContent = TECH[tech].text;
+      sos.shown = false; startBreathing(tech);
+    }));
+    sosUI.text.textContent = TECH[tech].text + (first ? ' Приступ обычно достигает пика за несколько минут, а потом спадает.' : '');
+    techEl.hidden = false;
+  }
+  function sosBreathe(first) {
+    sos.step = 'breathe'; sos.shown = false;
+    sosUI.step.textContent = 'Шаг 1 из 3 · дыхание';
+    sosUI.title.textContent = first ? 'Это приступ тревоги. Он очень неприятный, но не опасный, и он пройдёт.' : 'Давай ещё немного подышим. Торопиться некуда.';
+    renderTech(first);
+    setDots(0, 0);
+    actions([['Дальше', sosGround, false], ['Мне уже лучше', sosDone, false]]);
+    requestAnimationFrame(() => centerTarget(minSide() * 0.1));
+    startBreathing(tech);
+  }
+  function sosGround() {
+    stopBreathing(); sos.step = 'ground'; sos.g = 0; sos.got = 0; techEl.hidden = true;
+    sosUI.step.textContent = 'Шаг 2 из 3 · вернуться в комнату';
+    showGround(); actions([['Пропустить', sosCheck, false]]);
+    requestAnimationFrame(() => newTarget(0.08, 0.13));
+  }
+  function showGround() { const g = GROUND[sos.g]; sosUI.title.textContent = g.t; sosUI.text.textContent = g.s; setDots(g.n, sos.got); }
+  function sosTap() {
+    const g = GROUND[sos.g];
+    sos.got++; setDots(g.n, sos.got); meadowBoost(20000);
+    if (sos.got >= g.n) { sos.g++; sos.got = 0; if (sos.g >= GROUND.length) { setTimeout(sosCheck, 600); return; } setTimeout(showGround, 500); }
+    newTarget(0.08, 0.13);
+  }
+  function sosCheck() {
+    stopBreathing(); sos.step = 'check'; techEl.hidden = true;
+    sosUI.step.textContent = 'Шаг 3 из 3 · как ты';
+    sosUI.title.textContent = 'Как ты сейчас?';
+    sosUI.text.textContent = 'Здесь нет правильного ответа. Если тревога ещё рядом, можно пройти всё снова, столько раз, сколько нужно.';
+    setDots(0, 0);
+    actions([['Стало легче', sosDone, true], ['Всё ещё тревожно', () => sosBreathe(false), false]]);
+    requestAnimationFrame(() => centerTarget(minSide() * 0.09));
+  }
+  function sosDone() {
+    const moved = exitSos(true);
+    plant([156, 200, 255], 'calm');
+    toast(moved
+      ? `Получилось пройти через это. Полянка перенесена в твой большой сад, теперь их там <b class="calm">${progress.meadows}</b>.`
+      : 'Получилось пройти через это. В саду вырос <b class="calm">голубой цветок спокойствия</b>.');
+    chime();
+  }
+  function exitSos(quiet) {
+    stopBreathing(); mode = 'play'; techEl.hidden = true; keepAwake(false);
+    const moved = transplantMeadow();
+    if (moved && !quiet) toast(`Полянка перенесена в твой большой сад. Теперь их там <b class="calm">${progress.meadows}</b>. Можно вернуться сюда в любой момент.`);
+    $('worlds').hidden = false; $('bottom').hidden = false; $('sosPanel').hidden = true; $('sosNote').hidden = true;
+    setVolume(VOL); updateStats();
+    requestAnimationFrame(() => newTarget());
+    return moved;
+  }
+  $('sosBtn').addEventListener('click', enterSos);
+  $('startSos').addEventListener('click', enterSos);
+  $('sosExit').addEventListener('click', () => mode === 'guide' ? finishExercise(false) : exitSos());
+
+  // ---------- Просмотр итогового сада ----------
+  function togglePreview() {
+    start();
+    if (mode === 'ritual') stopRitual(false);
+    $('stagesPanel').hidden = true;
+    if (mode === 'preview') mode = 'play';
+    else { if (!previewGarden) makePreview(); mode = 'preview'; toast('Так сад может выглядеть через пару месяцев: два дерева, пруд, фонарь, луна, сияние и небо из твоих звёзд.'); }
+    updateStats();
+    requestAnimationFrame(() => newTarget());
+  }
+  $('preview').addEventListener('click', togglePreview);
+
+  // ---------- Премиум: пробный период и покупка ----------
+  // Первый вход в любой премиум-мир запускает 7 бесплатных дней для всех миров.
+  // После них мир можно послушать минуту, а потом появляется спокойное предложение.
+  const TRIAL_DAYS = 7, DAY = 864e5;
+  let premium = store.get('tk-premium', { trialStart: 0, owned: false, warned: '' });
+  const savePremium = () => store.set('tk-premium', premium);
+  const trialLeft = () => premium.trialStart ? Math.ceil((premium.trialStart + TRIAL_DAYS * DAY - Date.now()) / DAY) : TRIAL_DAYS;
+  function worldState(w) {
+    if (w.free || premium.owned) return 'open';
+    if (!premium.trialStart) return 'new';
+    return trialLeft() > 0 ? 'trial' : 'locked';
+  }
+  function worldTag(w) {
+    const s = worldState(w);
+    if (w.free) return '<span class="tag">бесплатно</span>';
+    if (s === 'open') return '';
+    if (s === 'new') return '<span class="tag premium">7 дн. даром</span>';
+    if (s === 'trial') return `<span class="tag premium">ещё ${trialLeft()} дн.</span>`;
+    return '<span class="tag premium">премиум</span>';
+  }
+  if (worldState(world) === 'locked') {
+    world = WORLDS[0]; store.set('tk-world', 'night');
+    WORLDS.forEach(w => mix[w.id] = w === world ? 1 : 0);
+    for (let i = 0; i < 3; i++) { bgTop[i] = world.top[i]; bgBottom[i] = world.bottom[i]; }
+    target.c = world.colors[0];
+  }
+
+  // ---------- Миры ----------
+  const worldsNav = $('worlds');
+  WORLDS.forEach(w => {
+    const b = document.createElement('button');
+    b.className = 'glass'; b.type = 'button'; b.id = 'world-' + w.id;
+    b.addEventListener('click', () => setWorld(w));
+    worldsNav.appendChild(b);
+  });
+  function renderChips() {
+    WORLDS.forEach(w => {
+      const b = $('world-' + w.id);
+      b.innerHTML = `${w.name}${worldTag(w)}`;
+      b.setAttribute('aria-pressed', w === world ? 'true' : 'false');
+    });
+  }
+  let sampleTimer = 0;
+  function applyWorld(w, remember) {
+    world = w; if (remember) store.set('tk-world', w.id);
+    colorIndex = Math.floor(Math.random() * w.colors.length); target.c = w.colors[colorIndex];
+    switchAmbience(); renderChips();
+  }
+  function setWorld(w) {
+    start(); clearTimeout(sampleTimer);
+    const s = worldState(w);
+    if (s === 'new') {
+      premium.trialStart = Date.now(); savePremium();
+      toast('Начался пробный период: <b>7 дней</b> все миры открыты бесплатно. Потом решишь, оставлять ли их.');
+    }
+    if (s === 'locked') {
+      toast(`Это минута мира «${w.name}». Просто послушай.`);
+      sampleTimer = setTimeout(() => endSample(w), 60000);
+    }
+    if (w === world) { renderChips(); return; }
+    applyWorld(w, s !== 'locked');
+  }
+  function endSample(w) {
+    if (world !== w) return;
+    applyWorld(WORLDS[0], true);
+    if (mode !== 'sos') openPaywall(w);
+  }
+
+  // ---------- Окно покупки ----------
+  function openPaywall(w) {
+    $('payTitle').textContent = w ? `Понравился мир «${w.name}»?` : 'Пробный период закончился';
+    $('stagesPanel').hidden = true;
+    $('paywall').hidden = false;
+  }
+  const closePaywall = () => { $('paywall').hidden = true; };
+  ['planYear', 'planMonth'].forEach(id => $(id).addEventListener('click', () => {
+    $('planYear').setAttribute('aria-pressed', id === 'planYear' ? 'true' : 'false');
+    $('planMonth').setAttribute('aria-pressed', id === 'planMonth' ? 'true' : 'false');
+  }));
+  $('payBuy').addEventListener('click', () => {
+    premium.owned = true; savePremium(); closePaywall(); renderChips();
+    toast('Все миры открыты. <b>Спасибо!</b> В настоящем приложении здесь будет оплата через App Store или Google Play.'); chime();
+  });
+  $('payLater').addEventListener('click', closePaywall);
+  $('payClose').addEventListener('click', closePaywall);
+  $('payExpire').addEventListener('click', () => {
+    premium = { trialStart: Date.now() - (TRIAL_DAYS + 1) * DAY, owned: false, warned: '' }; savePremium();
+    clearTimeout(sampleTimer); applyWorld(WORLDS[0], true); closePaywall();
+    toast('Пробный период закончен. Нажми на любой премиум-мир, чтобы послушать минуту.');
+  });
+  $('payReset').addEventListener('click', () => {
+    premium = { trialStart: 0, owned: false, warned: '' }; savePremium();
+    clearTimeout(sampleTimer); applyWorld(WORLDS[0], true); closePaywall();
+    toast('Всё сброшено. Нажми на любой премиум-мир, и начнутся 7 бесплатных дней.');
+  });
+  // Мягкие напоминания: за день до конца и один раз после
+  function trialNotice() {
+    if (premium.owned || !premium.trialStart || mode !== 'play') return;
+    const left = trialLeft();
+    if (left === 1 && premium.warned !== today()) {
+      premium.warned = today(); savePremium();
+      toast('Завтра закончится пробный период миров. Ночная вода и помощь при тревоге остаются бесплатными всегда.');
+    } else if (left <= 0 && premium.warned !== 'ended') {
+      premium.warned = 'ended'; savePremium();
+      openPaywall(null);
+    }
+  }
+  renderChips();
+
+  // ---------- Сообщения ----------
+  const toastEl = $('toast'); let toastTimer;
+  function toast(html) {
+    toastEl.innerHTML = html; toastEl.hidden = false; toastEl.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; setTimeout(() => toastEl.hidden = true, 1000); }, 5500);
+  }
+
+  // ---------- Старт и касания ----------
+  let started = false, cueUntil = 0;
+  function hideOverlay() { $('overlay').classList.add('fade'); setTimeout(() => { $('overlay').hidden = true; }, 1300); }
+  function start() {
+    if (started) return;
+    started = true; initAudio();
+    if (audio && audio.state === 'suspended') audio.resume();
+    hideOverlay();
+    cueUntil = performance.now() + 8000;
+    setTimeout(trialNotice, 3000);
+  }
+  // Первый раз показываем, как играть; дальше сразу в игру
+  $('start').addEventListener('click', () => {
+    if (store.get('tk-onboarded', false)) { start(); return; }
+    $('ob1').hidden = true; $('ob2').hidden = false;
+    initAudio(); if (audio && audio.state === 'suspended') audio.resume();
+  });
+  $('obGo').addEventListener('click', () => {
+    store.set('tk-onboarded', true);
+    if (started) { hideOverlay(); cueUntil = performance.now() + 8000; } else start();
+  });
+  $('howBtn').addEventListener('click', () => {
+    $('ob1').hidden = true; $('ob2').hidden = false;
+    $('obGo').textContent = 'Продолжить';
+    const o = $('overlay'); o.hidden = false; requestAnimationFrame(() => o.classList.remove('fade'));
+  });
+  $('sound').addEventListener('click', () => {
+    start(); if (!audio) return;
+    muted = !muted; setVolume(mode === 'sos' ? VOL * 0.7 : VOL);
+    if (muted) { master.gain.cancelScheduledValues(audio.currentTime); master.gain.setTargetAtTime(0, audio.currentTime, 0.4); }
+    $('sound').textContent = muted ? 'Звук: выкл' : 'Звук: вкл';
+  });
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!started) return;
+    if (!$('stagesPanel').hidden) { $('stagesPanel').hidden = true; return; }
+    if (!$('paywall').hidden) { closePaywall(); return; }
+    const x = e.clientX, y = e.clientY;
+    const hit = Math.hypot(x - dot.x, y - dot.y) <= dot.r + 22;
+    const bigRipple = () => {
+      ripples.push({ x: dot.x, y: dot.y, r: dot.r, max: dot.r * 4.5, c: dot.c.slice(), a: 0.55 });
+      ripples.push({ x: dot.x, y: dot.y, r: dot.r * 0.6, max: dot.r * 3, c: dot.c.slice(), a: 0.35, delay: 10 });
+    };
+    if (mode === 'sos' && breathing.on && breathing.skip && hit) { breathing.t0 -= breathing.rem; return; }
+    if (hit) buzz(12);
+    if (mode === 'sos' && sos.step === 'ground' && hit) { bigRipple(); playNote(dot.r, dot.x); plant(dot.c); sosTap(); return; }
+    if (mode === 'guide') {
+      if (ex && ex.kind === 'taps' && hit && !ex.floating && dotAlpha > 0.6 && ex.got < ex.n) { bigRipple(); playNote(dot.r, dot.x); exerciseTap(); }
+      return;
+    }
+    if (mode === 'play' && whisper.on) { if (hit && whisper.kind === 'tip' && performance.now() > whisper.lock) endWhisper(); return; }
+    if (mode === 'play' && hit) { bigRipple(); playNote(dot.r, dot.x); plant(dot.c); if (shouldWhisper()) startWhisper(); else newTarget(); return; }
+    if (mode === 'preview' && hit) { bigRipple(); playNote(dot.r, dot.x); newTarget(); return; }
+    ripples.push({ x, y, r: 4, max: 40, c: [230, 236, 242], a: 0.16 });
+    if (mode === 'play') softTick(x);
+  });
+
+  // ---------- Шёпот: кружок иногда говорит с человеком ----------
+  // Тексты бережные и без рода: «ты» без «готов/готова», «заметил/заметила»
+  const TIPS = [
+    'Опусти плечи. Когда мы напряжены, они поднимаются сами, и мы этого не замечаем.',
+    'Разожми челюсть и дай языку спокойно лежать. Лицо тоже умеет отдыхать.',
+    'Мысль — это ещё не факт. Её можно просто заметить и отпустить.',
+    'Тревога похожа на волну: она поднимается, достигает пика и обязательно спадает.',
+    'Попробуй выдыхать чуть дольше, чем вдыхаешь. Длинный выдох помогает телу перейти в режим отдыха.',
+    'Если сердце бьётся быстрее, это тело готовится действовать. Это неприятно, но не опасно.',
+    'Тревогу не нужно прогонять. Чем меньше с ней бороться, тем быстрее она уходит.',
+    'Если тревожная мысль повторяется, можно просто сказать себе: «Это снова тревога». Без спора.',
+    'Не всё нужно решать сегодня. Сейчас достаточно просто побыть здесь.',
+    'Почувствуй, как стопы касаются пола. Ты здесь, в этой минуте.',
+    'Маленький шаг — это тоже шаг.',
+    'Отдых не нужно заслуживать.',
+    'Чувства приходят и уходят, как погода. А ты остаёшься.',
+    'Попробуй назвать то, что чувствуешь, одним словом. Названное чувство становится тише.',
+    'Посмотри вдаль, хотя бы в окно. Глазам тоже нужен отдых.',
+    'Глоток воды — маленькая и настоящая забота о себе.',
+    'Попробуй поговорить с собой так же мягко, как говоришь с близким другом.',
+    'Позади уже много трудных дней. Этот тоже пройдёт.'
+  ];
+  const RECALL = [
+    'Вспомни место, где тебе было спокойно. Побудь там пару вдохов.',
+    'Вспомни человека, рядом с которым тебе спокойно. Просто подумай о нём пару вдохов.',
+    'Вспомни звук, который тебя успокаивает. Дождь, море, чей-то голос.',
+    'Вспомни момент, когда было так смешно, что текли слёзы.'
+  ];
+  const ASKS = [
+    { q: 'Как ты сейчас?', a: [
+      ['Спокойно', 'Как хорошо. Запомни это ощущение: где оно в теле? К нему можно возвращаться.'],
+      ['Так себе', 'Спасибо за честность. Такие дни бывают у всех, в этом нет ничего неправильного. Давай поможем телу: опусти плечи и медленно выдохни.'],
+      ['Тревожно', 'sos'] ] },
+    { q: 'Было сегодня что-то хорошее, хоть совсем маленькое?', a: [
+      ['Да, было', 'Задержи его в памяти на пару секунд. Мозг лучше запоминает хорошее, если на нём немного остановиться.'],
+      ['Пока нет', 'Ничего страшного. Тогда пусть этим хорошим станет минута тишины прямо сейчас.'] ] },
+    { q: 'Ты сегодня пьёшь достаточно воды?', a: [
+      ['Да', 'Отлично. Тело благодарит за заботу.'],
+      ['Схожу за стаканом', 'Сходи. Кружок подождёт.'] ] },
+    { q: 'Что тебе сейчас нужнее?', a: [
+      ['Тишина', 'Тогда просто побудь здесь. Никуда не нужно спешить.'],
+      ['Поддержка', 'Может быть, написать тому, кто тебе дорог? Иногда хватает одного сообщения. И сюда всегда можно вернуться.'],
+      ['Отдых', 'Разреши себе отдохнуть. Отдых — это забота о себе, а не потерянное время.'] ] }
+  ];
+  const whisper = { on: false, kind: '', t0: 0, last: performance.now(), count: 0, need: Math.floor(rand(12, 20)), tipIdx: Math.floor(Math.random() * 16), askIdx: 0 };
+  const whisperEl = $('whisper'), whisperAct = $('whisperActions');
+  const whisperR = () => clamp(minSide() * 0.3, 112, 150);
+  function shouldWhisper() {
+    whisper.count++;
+    return whisper.count >= whisper.need && performance.now() - whisper.last > 90000;
+  }
+  function startWhisper() {
+    const roll = Math.random();
+    let text, kind = 'tip';
+    if (roll < 0.22) { const a = ASKS[whisper.askIdx++ % ASKS.length]; text = a.q; kind = 'ask'; showAsk(a); }
+    else if (roll < 0.5) {
+      const ex = EXERCISES[exIdx % EXERCISES.length];
+      text = `Хочешь короткое упражнение «${ex.name}»? Около минуты.`; kind = 'ask';
+      showAsk({ a: [['Давай', 'ex'], ['Не сейчас', 'Хорошо. Продолжай в своём темпе, кружок никуда не торопится.']] });
+    }
+    else if (roll < 0.62) text = RECALL[Math.floor(Math.random() * RECALL.length)];
+    else text = TIPS[whisper.tipIdx++ % TIPS.length];
+    // Пауза: первые секунды касания не действуют, чтобы фразу не сбросить случайно
+    Object.assign(whisper, { on: true, kind, t0: performance.now(), lock: performance.now() + 3500 });
+    if (kind === 'tip') showHint(3500);
+    whisperEl.textContent = text;
+    whisperEl.style.fontSize = (text.length > 70 ? 13 : 15) + 'px';
+    whisperEl.hidden = false; whisperEl.classList.remove('show');
+    setTimeout(() => whisperEl.classList.add('show'), 700);
+    centerTarget(whisperR());
+    target.c = [236, 232, 246];
+    if (audio) [2, 4].forEach((n, i) => voice(world.notes[n], 0.03, 4, audio.currentTime + i * 0.3, 0, 1));
+  }
+  function showAsk(a) {
+    whisperAct.innerHTML = '';
+    a.a.forEach(([label, reply]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'glass' + (reply === 'sos' ? ' sos' : ''); b.textContent = label;
+      b.addEventListener('click', () => {
+        if (reply === 'sos') { endWhisper(true); enterSos(); return; }
+        if (reply === 'ex') { endWhisper(true); startExercise(); return; }
+        whisper.kind = 'tip'; whisper.t0 = performance.now(); whisper.lock = performance.now() + 3000;
+        whisperEl.classList.remove('show'); whisperAct.classList.remove('show');
+        setTimeout(() => showHint(2400), 600);
+        setTimeout(() => { whisperEl.textContent = reply; whisperEl.style.fontSize = (reply.length > 70 ? 13 : 15) + 'px'; whisperEl.classList.add('show'); }, 600);
+      });
+      whisperAct.appendChild(b);
+    });
+    whisperAct.hidden = false; whisperAct.classList.remove('show');
+    setTimeout(() => whisperAct.classList.add('show'), 900);
+  }
+  function showHint(delay) {
+    whisperAct.innerHTML = '<span class="whisper-hint">Нажми на кружок, чтобы продолжить</span>';
+    whisperAct.hidden = false; whisperAct.classList.remove('show');
+    clearTimeout(whisper.hintTimer);
+    whisper.hintTimer = setTimeout(() => { if (whisper.on) whisperAct.classList.add('show'); }, delay);
+  }
+  function endWhisper(silent) {
+    if (!whisper.on) return;
+    whisper.on = false; whisper.last = performance.now(); whisper.count = 0; whisper.need = Math.floor(rand(12, 20));
+    whisperEl.classList.remove('show'); whisperAct.classList.remove('show');
+    setTimeout(() => { if (!whisper.on) { whisperEl.hidden = true; whisperAct.hidden = true; } }, 900);
+    if (!silent) newTarget();
+  }
+  function whisperFrame(now) {
+    if (mode !== 'play') { endWhisper(true); return; }
+    target.x = W / 2; target.y = (playTop() + playBottom()) / 2;
+    if (whisper.kind === 'tip' && now - whisper.t0 > 16000) endWhisper();
+  }
+  function placeWhisper() {
+    if (!whisper.on && whisperEl.hidden) return;
+    whisperEl.style.left = dot.x + 'px'; whisperEl.style.top = dot.y + 'px';
+    whisperEl.style.width = (dot.r * 1.55) + 'px';
+    whisperAct.style.top = (dot.y + dot.r + 18) + 'px';
+  }
+
+  // ---------- Мини-упражнения ----------
+  // Кружок иногда предлагает упражнение на минуту. Каждое объясняет, зачем оно нужно.
+  const LOOK = ['синих', 'зелёных', 'круглых', 'мягких', 'белых', 'деревянных'];
+  const FEELINGS = [
+    ['Тревога', 'Хорошо, что получилось это назвать. Тревога — сигнал тела, а не приговор. Она поднимается и спадает. Давай сделаем один длинный выдох.'],
+    ['Усталость', 'Усталость — честный сигнал, что силы на исходе. Сейчас можно ничего не делать. Даже пять минут тишины — уже отдых.'],
+    ['Грусть', 'Грустить можно. Грусти не нужно ничего доказывать. Побудь с ней немного, мягко, как с другом.'],
+    ['Раздражение', 'Раздражение часто подсказывает, что что-то для тебя важно. Разожми челюсть и опусти плечи: когда расслабляется тело, становится тише и в голове.'],
+    ['Спокойствие', 'Как хорошо. Где это спокойствие живёт в теле? Запомни это место, к нему можно возвращаться.']
+  ];
+  const EXERCISES = [
+    { name: 'Три спокойных выдоха', kind: 'breath', pattern: 'ritual', cycles: 3,
+      text: 'Вдыхай, пока кружок растёт, и выдыхай, пока он уменьшается. Когда выдох длиннее вдоха, тело получает сигнал, что опасности нет.' },
+    { name: 'Квадратное дыхание', kind: 'breath', pattern: 'box', cycles: 3,
+      text: 'Вдох, пауза, выдох, пауза — по 4 секунды. Ровный счёт успокаивает и тело, и мысли. Если паузы даются тяжело, делай их короче.' },
+    { name: 'Ровное дыхание', kind: 'breath', pattern: 'even', cycles: 5,
+      text: 'Вдох и выдох по 5–6 секунд, без пауз. На ритме около пяти вдохов в минуту тело переходит в режим отдыха.' },
+    { name: 'Найди три предмета', kind: 'taps', n: 3,
+      text: 'Найди каждый глазами и нажми на кружок. Когда внимание переходит из мыслей на то, что вокруг, тревога теряет силу.' },
+    { name: 'Сжать и отпустить', kind: 'breath', pattern: 'squeeze', cycles: 3,
+      text: 'Пока кружок сжимается, сожми кулаки и подними плечи. Пока растёт, отпусти. После напряжения мышцы расслабляются глубже, чем просто так.' },
+    { name: 'Что я чувствую', kind: 'choice',
+      text: 'Выбери слово, которое ближе всего. Когда чувство названо, его легче выдержать.' },
+    { name: 'Отпустить мысль', kind: 'taps', n: 3, float: true,
+      text: 'Если есть беспокойная мысль, представь, что она внутри кружка. Нажми на него и посмотри, как он уплывает. Мысль — это не факт и не приказ. Её можно замечать и отпускать.' }
+  ];
+  let exIdx = Math.floor(Math.random() * EXERCISES.length), ex = null, dotAlpha = 1;
+  function startExercise() {
+    ex = Object.assign({ got: 0, floating: 0 }, EXERCISES[exIdx++ % EXERCISES.length]);
+    mode = 'guide';
+    $('worlds').hidden = true; $('bottom').hidden = true; $('stagesPanel').hidden = true;
+    $('sosPanel').hidden = false; $('sosNote').hidden = true; techEl.hidden = true; $('meadowInfo').hidden = true; keepAwake(true);
+    sosUI.step.textContent = 'Упражнение · около минуты';
+    $('sosExit').textContent = 'Завершить';
+    sosUI.title.textContent = ex.name === 'Найди три предмета' ? `Найди вокруг 3 ${LOOK[Math.floor(Math.random() * LOOK.length)]} предмета` : ex.name;
+    sosUI.text.textContent = ex.text;
+    setDots(0, 0);
+    actions([]);
+    if (ex.kind === 'breath') { requestAnimationFrame(() => centerTarget(minSide() * 0.1)); startBreathing(ex.pattern); }
+    if (ex.kind === 'taps') { setDots(ex.n, 0); requestAnimationFrame(() => ex.float ? centerTarget(minSide() * 0.12) : newTarget(0.08, 0.13)); }
+    if (ex.kind === 'choice') {
+      requestAnimationFrame(() => centerTarget(minSide() * 0.1));
+      actions(FEELINGS.map(([w, reply]) => [w, () => {
+        sosUI.title.textContent = w; sosUI.text.textContent = reply;
+        actions([['Спасибо', () => finishExercise(true), true]]);
+      }]));
+    }
+  }
+  function exerciseTap() {
+    ex.got++; setDots(ex.n, ex.got);
+    if (ex.float) ex.floating = performance.now();
+    else newTarget(0.08, 0.13);
+    if (ex.got >= ex.n) setTimeout(() => finishExercise(true), ex.float ? 1900 : 900);
+  }
+  function exerciseFrame(now) {
+    if (ex.kind === 'breath' && breathing.cycles >= ex.cycles) { finishExercise(true); return; }
+    if (ex.floating) {
+      const k = (now - ex.floating) / 1600;
+      target.y = playTop() - dot.r * 2; dotAlpha = Math.max(0, 1 - k);
+      if (k >= 1) {
+        ex.floating = 0;
+        if (ex.got < ex.n) { dot.x = W / 2; dot.y = playBottom(); dotAlpha = 0; centerTarget(minSide() * 0.12); }
+      }
+    }
+  }
+  function finishExercise(done) {
+    if (mode !== 'guide') return;
+    stopBreathing(); mode = 'play'; ex = null; keepAwake(false);
+    $('worlds').hidden = false; $('bottom').hidden = false; $('sosPanel').hidden = true;
+    $('sosExit').textContent = 'Выйти';
+    whisper.last = performance.now(); whisper.count = 0;
+    if (done) {
+      plant([156, 200, 255], 'calm');
+      toast('Упражнение сделано. В саду вырос <b class="calm">голубой цветок спокойствия</b>.'); chime();
+    }
+    updateStats();
+    requestAnimationFrame(() => newTarget());
+  }
+
+  // ---------- Кадр ----------
+  let tPrev = performance.now(), time = 0, whisperDim = 0;
+  function frame(now) {
+    const dt = Math.min((now - tPrev) / 16.67, 3); tPrev = now; time += dt;
+    const ease = reduceMotion ? 1 : 1 - Math.pow(1 - 0.035, dt);
+    const slow = 1 - Math.pow(1 - 0.02, dt);
+
+    let breathR = null, ritualProgress = null;
+    if (breathing.on) { breathR = minSide() * (0.09 + 0.09 * breathFrame(now)); target.x = W / 2; target.y = (playTop() + playBottom()) / 2; }
+    if (mode === 'ritual') { ritualProgress = (now - ritualT0) / RITUAL_MS; if (ritualProgress >= 1) { stopRitual(true); ritualProgress = null; breathR = null; } }
+    // Глубокое: после двух кругов само переходит на ровное дыхание
+    if (mode === 'sos' && sos.step === 'breathe' && breathing.on && breathing.pattern === PATTERNS.deep && breathing.cycles >= 2) {
+      startBreathing('even'); sos.shown = true;
+      techEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === 'even' ? 'true' : 'false'));
+      sosUI.text.textContent = 'Два круга позади. Теперь дышим спокойно и ровно, чтобы тело улеглось.';
+      actions([['Дальше', sosGround, true], ['Мне уже лучше', sosDone, false]]);
+    }
+    if (mode === 'sos' && sos.step === 'breathe' && breathing.on && breathing.pattern !== PATTERNS.deep && now - breathing.t0 >= 60000 && !sos.shown) {
+      sos.shown = true;
+      sosUI.text.textContent = 'У тебя хорошо получается. Можно дышать дальше или нажать «Дальше».';
+      actions([['Дальше', sosGround, true], ['Мне уже лучше', sosDone, false]]);
+    }
+    if (whisper.on) whisperFrame(now);
+    if (mode === 'guide' && ex) exerciseFrame(now);
+    if (!(ex && ex.floating)) dotAlpha += (1 - dotAlpha) * Math.min(1, 0.05 * dt);
+    // Подсказка в начале: смотри на кружок
+    if (!breathing.on) {
+      const cue = now < cueUntil && mode === 'play' && !whisper.on;
+      if (cue) {
+        breathEl.hidden = false; breathEl.style.fontSize = '16px';
+        breathEl.textContent = 'Смотри только на кружок и слушай звуки';
+        breathEl.style.opacity = String(clamp((cueUntil - now) / 1500, 0, 1));
+      } else if (!breathEl.hidden) { breathEl.hidden = true; breathEl.style.fontSize = ''; breathEl.style.opacity = ''; }
+    }
+    if ((mode === 'play' || mode === 'preview') && now > nextEvent && !reduceMotion) { spawnEvent(); nextEvent = now + rand(20000, 50000); }
+
+    dot.x += (target.x - dot.x) * ease; dot.y += (target.y - dot.y) * ease;
+    dot.r = breathR ? lerp(dot.r, breathR, 1 - Math.pow(0.85, dt)) : dot.r + (target.r - dot.r) * ease;
+    const tc = mode === 'sos' ? [156, 200, 255] : target.c;
+    for (let i = 0; i < 3; i++) {
+      dot.c[i] += (tc[i] - dot.c[i]) * ease;
+      bgTop[i] += (world.top[i] - bgTop[i]) * slow; bgBottom[i] += (world.bottom[i] - bgBottom[i]) * slow;
+    }
+    WORLDS.forEach(w => mix[w.id] += ((w === world ? 1 : 0) - mix[w.id]) * slow);
+
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, `rgb(${bgTop.map(v => v | 0).join(',')})`); bg.addColorStop(1, `rgb(${bgBottom.map(v => v | 0).join(',')})`);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    const move = reduceMotion ? 0 : dt;
+    if (mix.night > 0.01) for (const m of motes) {
+      m.y -= m.v * 0.02 * move; if (m.y < -0.02) m.y = 1.02;
+      ctx.fillStyle = `rgba(230,236,242,${(0.25 + 0.2 * Math.sin(time * 0.02 + m.p)) * 0.35 * mix.night})`;
+      ctx.beginPath(); ctx.arc(m.x * W, m.y * H, m.s, 0, TAU); ctx.fill();
+    }
+    if (mix.space > 0.01) for (const s of stars) {
+      ctx.fillStyle = `rgba(240,235,255,${(0.4 + 0.6 * Math.abs(Math.sin(time * s.sp + s.p))) * 0.7 * mix.space})`;
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.s, 0, TAU); ctx.fill();
+    }
+    drawSky(time);
+    if (mix.rain > 0.01) {
+      ctx.strokeStyle = `rgba(200,215,230,${0.18 * mix.rain})`; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const d of drops) { d.y += d.v * move; if (d.y > 1.05) { d.y = -0.05; d.x = Math.random(); } const x = d.x * W, y = d.y * H; ctx.moveTo(x, y); ctx.lineTo(x - d.l * 0.12, y + d.l); }
+      ctx.stroke();
+    }
+    if (mix.sea > 0.01) for (let i = 0; i < 5; i++) {
+      const yb = H * (0.3 + i * 0.12);
+      ctx.strokeStyle = `rgba(200,230,245,${(0.06 + i * 0.025) * mix.sea})`; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 12) { const y = yb + Math.sin(x * 0.008 + time * 0.012 * (1 + i * 0.2) + i) * (6 + i * 3); x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    // падающие звёзды
+    for (let i = shooting.length - 1; i >= 0; i--) {
+      const s = shooting[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= 0.012 * dt;
+      if (s.life <= 0) { shooting.splice(i, 1); continue; }
+      const g = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 14, s.y - s.vy * 14);
+      g.addColorStop(0, `rgba(255, 250, 230, ${0.9 * s.life})`); g.addColorStop(1, 'rgba(255, 250, 230, 0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 14, s.y - s.vy * 14); ctx.stroke();
+    }
+
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      if (rp.delay) { rp.delay = Math.max(0, rp.delay - dt); if (rp.delay) continue; }
+      rp.r += (rp.max - rp.r) * 0.03 * dt + 0.4 * dt; rp.a *= Math.pow(0.975, dt);
+      if (rp.a < 0.01 || rp.r >= rp.max) { ripples.splice(i, 1); continue; }
+      ctx.strokeStyle = `rgba(${rp.c[0] | 0},${rp.c[1] | 0},${rp.c[2] | 0},${rp.a})`; ctx.lineWidth = rp.flat ? 1.2 : 2;
+      ctx.beginPath();
+      rp.flat ? ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.25, 0, 0, TAU) : ctx.arc(rp.x, rp.y, rp.r, 0, TAU);
+      ctx.stroke();
+    }
+
+    if (mode === 'sos' && meadow) drawMeadow(time); else drawGarden(time);
+
+    // порыв ветра с лепестками
+    for (let i = gust.length - 1; i >= 0; i--) {
+      const p = gust[i]; p.x += p.v * dt; p.y += Math.sin(time * 0.05 + p.p) * 0.6 * dt;
+      if (p.x > W + 20) { gust.splice(i, 1); continue; }
+      ctx.fillStyle = 'rgba(250, 200, 220, 0.8)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 3.2, 1.8, time * 0.05 + p.p, 0, TAU); ctx.fill();
+    }
+
+    // во время шёпота сцена немного затихает
+    whisperDim += ((whisper.on ? 1 : 0) - whisperDim) * slow * 2;
+    if (whisperDim > 0.01) { ctx.fillStyle = `rgba(5, 8, 16, ${0.35 * whisperDim})`; ctx.fillRect(0, 0, W, H); }
+
+    const pulse = (reduceMotion || breathR) ? 1 : 1 + 0.04 * Math.sin(time * 0.017);
+    const r = dot.r * pulse;
+    const [cr, cg, cb] = dot.c.map(v => v | 0);
+    const glow = ctx.createRadialGradient(dot.x, dot.y, r * 0.2, dot.x, dot.y, r * 2.6);
+    glow.addColorStop(0, `rgba(${cr},${cg},${cb},0.28)`); glow.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    ctx.globalAlpha = clamp(dotAlpha, 0, 1);
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(dot.x, dot.y, r * 2.6, 0, TAU); ctx.fill();
+    const body = ctx.createRadialGradient(dot.x - r * 0.3, dot.y - r * 0.35, r * 0.1, dot.x, dot.y, r);
+    body.addColorStop(0, `rgba(${Math.min(cr + 40, 255)},${Math.min(cg + 40, 255)},${Math.min(cb + 40, 255)},1)`);
+    body.addColorStop(1, `rgba(${cr},${cg},${cb},0.95)`);
+    ctx.fillStyle = body; ctx.beginPath(); ctx.arc(dot.x, dot.y, r, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    if (ritualProgress !== null) {
+      const R = minSide() * 0.18 + 26;
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(dot.x, dot.y, R, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(242,213,138,0.75)'; ctx.beginPath(); ctx.arc(dot.x, dot.y, R, -Math.PI / 2, -Math.PI / 2 + ritualProgress * TAU); ctx.stroke();
+    }
+    if (breathing.on) breathEl.style.top = (dot.y + minSide() * 0.18 + (ritualProgress !== null ? 44 : 22)) + 'px';
+    else if (!breathEl.hidden) breathEl.style.top = (dot.y + dot.r + 26) + 'px';
+    placeWhisper();
+
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  resize(); updateStats();
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
